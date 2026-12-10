@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-title" content="AKG Bakım">
     <meta name="format-detection" content="telephone=no">
     <meta name="theme-color" content="#0a0a0c">
-    <link rel="manifest" href="manifest.json?v=38.0">
+    <link rel="manifest" href="manifest.json?v=39.0">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
     <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=37.0">
+    <link rel="stylesheet" href="style.css?v=39.0">
 </head>
 <body class="modern-portal">
     <!-- Ultra-Modern Header Bar -->
@@ -529,7 +529,7 @@
         <div class="whatsapp-modal-content">
             <div class="wa-header">
                 <div class="wa-header-left">
-                    <button class="wa-back-btn" onclick="document.getElementById('whatsappMessageModal').classList.add('hidden')">
+                    <button type="button" class="wa-back-btn" onclick="closeWhatsappModal()" aria-label="Geri">
                         <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
                     </button>
                     <div class="wa-profile-pic">
@@ -540,7 +540,7 @@
                         <div class="wa-contact-status">Çevrimiçi · Doğrudan İletişim</div>
                     </div>
                 </div>
-                <button class="close-modal wa-close" onclick="document.getElementById('whatsappMessageModal').classList.add('hidden')">✕</button>
+                <button type="button" class="close-modal wa-close" onclick="closeWhatsappModal()" aria-label="Kapat">✕</button>
             </div>
             
             <div class="wa-chat-body" id="waChatBody">
@@ -550,12 +550,14 @@
                     <div class="wa-message-time">Şimdi</div>
                 </div>
             </div>
+
+            <div id="waInlineNotice" class="wa-inline-notice hidden" role="status" aria-live="polite"></div>
             
             <div class="wa-input-area">
                 <div class="wa-input-wrapper">
-                    <textarea id="msgContent" class="wa-input" placeholder="Bakım ekibine iletmek istediğiniz mesajı, öneriyi veya talebi yazınız..." rows="1" oninput="this.style.height = '';this.style.height = this.scrollHeight + 'px'"></textarea>
+                    <textarea id="msgContent" class="wa-input" placeholder="Mesajınızı yazın..." rows="1" enterkeyhint="send" autocomplete="off" oninput="this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 110) + 'px';"></textarea>
                 </div>
-                <button class="wa-send-btn" onclick="sendWhatsappMessage()" title="Gönder">
+                <button type="button" id="waSendBtn" class="wa-send-btn" onclick="sendWhatsappMessage()" title="Gönder" aria-label="Mesajı Gönder">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
                 </button>
             </div>
@@ -601,6 +603,6 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
-    <script src="app.js?v=38.0"></script>
+    <script src="app.js?v=39.0"></script>
 </body>
 </html>

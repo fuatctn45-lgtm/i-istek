@@ -50,14 +50,14 @@ const isStandaloneMode = window.matchMedia('(display-mode: standalone)').matches
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=38.0')
+        navigator.serviceWorker.register('sw.js?v=39.0')
             .then(reg => {
                 reg.onupdatefound = () => {
                     const installingWorker = reg.installing;
                     if (installingWorker) {
                         installingWorker.onstatechange = () => {
                             if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                console.log('Yeni AKG Bakım sürümü (v38.0) yüklendi.');
+                                console.log('Yeni AKG Bakım sürümü (v39.0) yüklendi.');
                             }
                         };
                     }
@@ -146,19 +146,49 @@ if (!firebase.apps.length) {
 
 const db = firebase.firestore();
 
-// Ã‡evrimdÄ±ÅŸÄ± (Offline) DesteÄŸi
-db.enablePersistence()
+// Android Chrome / PWA ortamlarında Firestore WebChannel takılmasını önle
+const isAndroidDevice = /android/i.test(window.navigator.userAgent || '');
+try {
+    if (isAndroidDevice) {
+        db.settings({ experimentalForceLongPolling: true });
+    } else {
+        db.settings({ experimentalAutoDetectLongPolling: true });
+    }
+} catch (settingsErr) {
+    console.warn("Firestore ayar uyarısı:", settingsErr);
+}
+
+// Çevrimdışı (Offline) Desteği
+db.enablePersistence({ synchronizeTabs: true })
   .catch(function(err) {
       if (err.code == 'failed-precondition') {
-          console.warn("Ã‡oklu sekme aÃ§Ä±k, offline mod tek sekmede Ã§alÄ±ÅŸÄ±r.");
+          console.warn("Çoklu sekme açık, offline mod tek sekmede çalışır.");
       } else if (err.code == 'unimplemented') {
-          console.warn("TarayÄ±cÄ± offline modu desteklemiyor.");
+          console.warn("Tarayıcı offline modu desteklemiyor.");
       }
   });
 const storage = firebase.storage();
 
-// Admin Panelinden AyarlarÄ± (Listeleri) Ã‡ekip Dropdown'larÄ± Doldur
+// Admin Panelinden Ayarları (Listeleri) Çekip Dropdown'ları Doldur
 const settingsRef = db.collection('ayarlar');
+
+// Mesajlaşma ve bildirimler için operatör ve mail ayarlarını önbellekte canlı tut
+let cachedOperatorsList = ['Admin'];
+let cachedAdminEmailData = null;
+
+settingsRef.doc('operators').onSnapshot(doc => {
+    if (doc.exists && Array.isArray(doc.data().list)) {
+        const list = [...doc.data().list];
+        if (!list.includes('Admin')) list.push('Admin');
+        cachedOperatorsList = list;
+    }
+}, () => {});
+
+settingsRef.doc('adminEmail').onSnapshot(doc => {
+    if (doc.exists) {
+        cachedAdminEmailData = doc.data();
+    }
+}, () => {});
 const dropdownMap = {
     'departments': 'costCenter',
     // 'machines': 'machine', -> Makineler artÄ±k bÃ¶lÃ¼me gÃ¶re dinamik gelecek
@@ -411,11 +441,21 @@ window.submitFaultForm = async (e) => {
         // Yeni Arıza Bildirimini Arka Planda (Kullanıcıyı Bekletmeden) Mail At
         (async () => {
             try {
-                const mailDoc = await db.collection('ayarlar').doc('adminEmail').get();
-                if (mailDoc.exists && mailDoc.data().key && mailDoc.data().faultMailEnabled !== false) {
-                    const accessKey = mailDoc.data().key;
+                let mailData = cachedAdminEmailData;
+                if (!mailData) {
+                    const mailDoc = await Promise.race([
+                        db.collection('ayarlar').doc('adminEmail').get(),
+                        new Promise(resolve => setTimeout(() => resolve(null), 4000))
+                    ]);
+                    if (mailDoc && mailDoc.exists) {
+                        mailData = mailDoc.data();
+                        cachedAdminEmailData = mailData;
+                    }
+                }
+                if (mailData && mailData.key && mailData.faultMailEnabled !== false) {
+                    const accessKey = mailData.key;
                     const dashboardLink = window.location.href.replace('index.html', '') + 'index.html';
-                    const targetEmail = mailDoc.data().targetEmail || "";
+                    const targetEmail = mailData.targetEmail || "";
                     
                     // Gönderen Adı (From Name): İŞ TÜRÜ (Örn: MEKANİK ARIZA, PLANLI BAKIM KODU, ELEKTRİK ARIZA)
                     const fromName = (faultData.jobType || "ARIZA BİLDİRİMİ").toUpperCase().trim();
@@ -447,6 +487,7 @@ window.submitFaultForm = async (e) => {
                             await fetch(accessKey, {
                                 method: 'POST',
                                 mode: 'no-cors',
+                                keepalive: true,
                                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                                 body: JSON.stringify(payload)
                             });
@@ -459,6 +500,7 @@ window.submitFaultForm = async (e) => {
                         try {
                             const w3fRes = await fetch('https://api.web3forms.com/submit', {
                                 method: 'POST',
+                                keepalive: true,
                                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                                 body: JSON.stringify({
                                     access_key: accessKey,
@@ -1826,80 +1868,41 @@ window.menuAction = (action) => {
             boardModal.classList.remove('hidden');
             loadFaultBoard();
         }
-    } else if (action === 'sendMessage') {
-        // Eski mesaj butonu (artÄ±k kullanÄ±lmÄ±yor ama uyumluluk iÃ§in kalabilir)
-        const msgModal = document.getElementById('messageModal');
-        if (msgModal) msgModal.classList.remove('hidden');
-    } else if (action === 'whatsappMessage') {
+    } else if (action === 'sendMessage' || action === 'whatsappMessage') {
         const waModal = document.getElementById('whatsappMessageModal');
-        if (waModal) waModal.classList.remove('hidden');
-        
         const msgInput = document.getElementById('msgContent');
-        const sendBtn = document.querySelector('#whatsappMessageModal .wa-send-btn');
+        const sendBtn = document.getElementById('waSendBtn') || document.querySelector('#whatsappMessageModal .wa-send-btn');
         const chatBody = document.getElementById('waChatBody');
-        
+
+        if (window.clearWaTimers) window.clearWaTimers();
+        if (window.hideWaInlineNotice) window.hideWaInlineNotice();
+
+        if (waModal) waModal.classList.remove('hidden');
+
+        // Android ve iOS'ta mesaj alanı ve gönder butonu anında aktif olsun (bekletme kilidi yok)
         if (msgInput) {
-            msgInput.disabled = true;
-            msgInput.placeholder = "Yazıyor...";
+            msgInput.disabled = false;
+            msgInput.placeholder = "Mesajınızı yazın...";
         }
         if (sendBtn) {
-            sendBtn.disabled = true;
-            sendBtn.style.opacity = '0.5';
+            sendBtn.disabled = false;
+            sendBtn.style.opacity = '1';
         }
-        
+
         if (chatBody) {
-            chatBody.innerHTML = '<div class="wa-date-chip">BugÃ¼n</div>';
-            
-            const showTyping = () => {
-                const tId = 'typing-' + Date.now();
-                chatBody.insertAdjacentHTML('beforeend', `<div class="wa-message wa-received" id="${tId}"><div class="wa-message-text" style="color:#aaa; font-style:italic; padding: 2px 5px;">YazÄ±yor...</div></div>`);
-                chatBody.scrollTop = chatBody.scrollHeight;
-                return tId;
-            };
+            const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            chatBody.innerHTML = `
+                <div class="wa-date-chip">Bugün</div>
+                <div class="wa-message wa-received">
+                    <div class="wa-message-text">Merhaba, AKG Bakım Masası'na hoş geldiniz. Açık iş isteğiniz, arızanız, öneri veya talebiniz hakkında mesajınızı aşağıya yazıp hemen gönderebilirsiniz.</div>
+                    <div class="wa-message-time">${nowStr}</div>
+                </div>
+            `;
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
 
-            const pushmsg = (txt) => {
-                chatBody.insertAdjacentHTML('beforeend', `<div class="wa-message wa-received"><div class="wa-message-text">${txt}</div></div>`);
-                chatBody.scrollTop = chatBody.scrollHeight;
-            };
-
-            let tId = showTyping();
-            setTimeout(() => {
-                document.getElementById(tId)?.remove();
-                pushmsg('Merhaba, bakım ekibine hoş geldiniz.');
-                
-                tId = showTyping();
-                setTimeout(() => {
-                    document.getElementById(tId)?.remove();
-                    pushmsg('Açık iş isteğiniz veya arızanız hakkında bilgi almak için yazabilirsiniz.');
-                    
-                    tId = showTyping();
-                    setTimeout(() => {
-                        document.getElementById(tId)?.remove();
-                        pushmsg('Öneri, talep ve şikayetlerinizi doğrudan bakım ekibine iletebilirsiniz.');
-                        
-                        tId = showTyping();
-                        setTimeout(() => {
-                            document.getElementById(tId)?.remove();
-                            pushmsg('Mesajınız ilgili bakım sorumlusuna yönlendirilecektir.');
-                            
-                            tId = showTyping();
-                            setTimeout(() => {
-                                document.getElementById(tId)?.remove();
-                                pushmsg('Lütfen mesajınızı aşağıdaki alana yazınız.');
-                                if (msgInput) {
-                                    msgInput.disabled = false;
-                                    msgInput.placeholder = "Mesaj yazın...";
-                                    msgInput.focus();
-                                }
-                                if (sendBtn) {
-                                    sendBtn.disabled = false;
-                                    sendBtn.style.opacity = '1';
-                                }
-                            }, 800);
-                        }, 800);
-                    }, 800);
-                }, 1200);
-            }, 800);
+        if (window.syncWaModalViewport) {
+            window.syncWaModalViewport();
         }
     }
 };
@@ -2037,135 +2040,72 @@ window.loadFaultBoard = async () => {
 
 
 
-// --- BAKIM EKIBINE MESAJ GONDER ---
-window.sendOpMessage = async () => {
-    const sendBtn = document.querySelector('.wa-send-btn');
-    if (sendBtn && sendBtn.disabled) return; // Zaten gÃ¶nderiliyor
+// --- // --- BAKIM EKİBİNE MESAJ GÖNDER (ANDROID & iOS OPTİMİZE) ---
+let waActiveTimers = [];
+let waNoticeTimer = null;
+let isSendingWaMessage = false;
 
-    const msgInput = document.getElementById('msgContent');
-    const msg = msgInput.value.trim();
-    
-    if (msg.length < 5) {
-        alert("Lütfen en az 5 harflik bir mesaj yazın.");
-        return;
-    }
-    
-    if (msgInput) {
-        msgInput.value = "";
-        msgInput.style.height = '';
-    }
-    
-    // Butonu pasifleştir
-    if (sendBtn) {
-        sendBtn.disabled = true;
-        sendBtn.style.opacity = '0.5';
-    }
-    
-    // Add sent bubble to UI immediately
-    const chatBody = document.getElementById('waChatBody');
-    if (chatBody) {
-        const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-        const bubbleHtml = `
-            <div class="wa-message wa-sent">
-                <div class="wa-message-text">${msg.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>
-                <div class="wa-message-time">${timeStr} <svg class="wa-tick" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:-2px;"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
-            </div>
-        `;
-        chatBody.insertAdjacentHTML('beforeend', bubbleHtml);
-        chatBody.scrollTop = chatBody.scrollHeight;
-    }
-    
-    try {
-        let opsList = [];
-        try {
-            const opsDoc = await db.collection("ayarlar").doc("operators").get();
-            if (opsDoc.exists && opsDoc.data().list) {
-                opsList = opsDoc.data().list;
-                if (!opsList.includes("Admin")) {
-                    opsList.push("Admin");
-                }
-            }
-        } catch(err) {
-            console.log("Ops err", err);
-        }
+window.clearWaTimers = () => {
+    waActiveTimers.forEach(id => clearTimeout(id));
+    waActiveTimers = [];
+};
 
-        const trMonths = ["Ocak", "Åubat", "Mart", "Nisan", "MayÄ±s", "Haziran", "Temmuz", "AÄŸustos", "EylÃ¼l", "Ekim", "KasÄ±m", "AralÄ±k"];
-        const now = new Date();
-        const dateStr = `${now.getDate()} ${trMonths[now.getMonth()]} ${now.getFullYear()}, ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} UTC+3`;
-
-                        await db.collection("mesajlar").add({
-            isim: "Sahadan Bildirim",
-            gonderen: "Sahadan Bildirim",
-            sender: "Sahadan Bildirim", // Eski sistem uyumlulugu icin
-            mesaj: msg,
-            text: msg, // Eski sistem uyumlulugu icin
-            tarih: dateStr,
-            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-            metin: msg,
-            hedefKullanicilar: opsList,
-            oku: [],
-            "olusturulma tarihi": firebase.firestore.FieldValue.serverTimestamp()
-        });
-        
-        // Bakim Operatorlerinin kullandigi 'messages' tablosuna da aynisini yaziyoruz (Ops Panel uyumu)
-        await db.collection("messages").add({
-            sender: "Sahadan Bildirim",
-            text: msg,
-            targetUsers: opsList, // Ops paneli targetUsers kullaniyor
-            readBy: [],
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        
-        // Change single tick to double blue tick
-        if (chatBody) {
-            const lastTick = chatBody.querySelector('.wa-sent:last-child .wa-tick');
-            if (lastTick) {
-                lastTick.outerHTML = '<svg class="wa-tick" viewBox="0 0 24 24" width="14" height="14" stroke="#53bdeb" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:-2px;"><polyline points="18 6 7 17 2 12"></polyline><polyline points="22 10 11 21 7 17"></polyline></svg>';
-            }
-        }
-        
-        // Custom WhatsApp style Toast instead of alert
-        const toast = document.createElement('div');
-        toast.style.position = 'fixed';
-        toast.style.top = '20px';
-        toast.style.left = '50%';
-        toast.style.transform = 'translateX(-50%)';
-        toast.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
-        toast.style.color = 'white';
-        toast.style.padding = '15px 30px';
-        toast.style.borderRadius = '30px';
-        toast.style.fontSize = '1.2rem';
-        toast.style.zIndex = '9999';
-        toast.style.transition = 'opacity 0.5s';
-        toast.innerHTML = 'MesajÄ±nÄ±z baÅŸarÄ±yla iletildi! <svg viewBox="0 0 24 24" width="18" height="18" stroke="#00a884" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 5px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
-        document.body.appendChild(toast);
-        
-        // Wait 2 seconds, fade out toast, and close modal
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            setTimeout(() => {
-                toast.remove();
-                document.getElementById('messageModal').classList.add('hidden');
-                msgInput.value = "";
-                msgInput.style.height = '';
-                if (sendBtn) {
-                    sendBtn.disabled = false;
-                    sendBtn.style.opacity = '1';
-                }
-                if (chatBody) {
-                    const sentBubbles = chatBody.querySelectorAll('.wa-sent');
-                    sentBubbles.forEach(b => b.remove());
-                }
-            }, 500);
-        }, 2000);
-        
-    } catch (e) {
-        console.error(e);
-        alert("Mesaj gÃ¶nderilirken hata oluÅŸtu. LÃ¼tfen tekrar deneyin.");
+window.showWaInlineNotice = (text, type = 'warn', durationMs = 3200) => {
+    const noticeEl = document.getElementById('waInlineNotice');
+    if (!noticeEl) return;
+    clearTimeout(waNoticeTimer);
+    noticeEl.textContent = text;
+    noticeEl.classList.remove('hidden', 'is-error', 'is-success');
+    if (type === 'error') noticeEl.classList.add('is-error');
+    if (type === 'success') noticeEl.classList.add('is-success');
+    if (durationMs > 0) {
+        waNoticeTimer = setTimeout(() => {
+            noticeEl.classList.add('hidden');
+        }, durationMs);
     }
 };
 
+window.hideWaInlineNotice = () => {
+    const noticeEl = document.getElementById('waInlineNotice');
+    if (noticeEl) {
+        clearTimeout(waNoticeTimer);
+        noticeEl.classList.add('hidden');
+    }
+};
 
+window.syncWaModalViewport = () => {
+    const waModal = document.getElementById('whatsappMessageModal');
+    if (!waModal || waModal.classList.contains('hidden')) return;
+    if (window.innerWidth <= 768 && window.visualViewport) {
+        waModal.style.height = window.visualViewport.height + 'px';
+        waModal.style.top = window.visualViewport.offsetTop + 'px';
+        const chatBody = document.getElementById('waChatBody');
+        if (chatBody) {
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
+    } else {
+        waModal.style.height = '';
+        waModal.style.top = '';
+    }
+};
+
+window.closeWhatsappModal = () => {
+    window.clearWaTimers();
+    window.hideWaInlineNotice();
+    const waModal = document.getElementById('whatsappMessageModal');
+    const msgInput = document.getElementById('msgContent');
+    if (msgInput) msgInput.blur();
+    if (waModal) {
+        waModal.classList.add('hidden');
+        waModal.style.height = '';
+        waModal.style.top = '';
+    }
+};
+
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', window.syncWaModalViewport);
+    window.visualViewport.addEventListener('scroll', window.syncWaModalViewport);
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     // V3: Onbellekten gelebilecek eski menu dugmelerini temizle.
@@ -2179,116 +2119,178 @@ document.addEventListener('DOMContentLoaded', () => {
         faultBoardClose.style.color = '#e53e3e';
         faultBoardClose.style.fontWeight = 'bold';
     }
+
+    // Android & Masaüstü mesaj kutusu olayları
+    const msgInput = document.getElementById('msgContent');
+    if (msgInput) {
+        msgInput.addEventListener('focus', () => {
+            setTimeout(() => {
+                if (window.syncWaModalViewport) window.syncWaModalViewport();
+            }, 250);
+        });
+        msgInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                window.sendWhatsappMessage();
+            }
+        });
+    }
 });
 
-window.sendWhatsappMessage = async () => {
-    const sendBtn = document.querySelector('#whatsappMessageModal .wa-send-btn');
-    if (sendBtn && sendBtn.disabled) return; 
+window.sendOpMessage = () => window.sendWhatsappMessage();
 
+window.sendWhatsappMessage = async () => {
+    const sendBtn = document.getElementById('waSendBtn') || document.querySelector('#whatsappMessageModal .wa-send-btn');
     const msgInput = document.getElementById('msgContent');
+    if (!msgInput) return;
+
+    if (isSendingWaMessage || (sendBtn && sendBtn.disabled)) return;
+
     const msg = msgInput.value.trim();
-    
-    if (msg.length < 5) {
-        alert("LÃ¼tfen en az 5 harflik bir mesaj yazÄ±n.");
+    if (msg.length < 2) {
+        window.showWaInlineNotice('Lütfen göndermek istediğiniz mesajı yazınız.', 'warn', 2800);
+        msgInput.focus();
         return;
     }
-    
-    // Butonu pasifleÅŸtir
+
+    window.triggerFeedback();
+    window.hideWaInlineNotice();
+    isSendingWaMessage = true;
+
+    // Mesaj alanını hemen temizle ve butonu kilitle
+    msgInput.value = "";
+    msgInput.style.height = 'auto';
     if (sendBtn) {
         sendBtn.disabled = true;
         sendBtn.style.opacity = '0.5';
     }
-    
-    // Add sent bubble to UI immediately
+
     const chatBody = document.getElementById('waChatBody');
+    const bubbleId = 'wa-sent-' + Date.now();
+    const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
     if (chatBody) {
-        const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
         const bubbleHtml = `
-            <div class="wa-message wa-sent">
-                <div class="wa-message-text">${msg.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>
-                <div class="wa-message-time"><svg class="wa-tick" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:-2px;"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+            <div class="wa-message wa-sent" id="${bubbleId}">
+                <div class="wa-message-text">${escapeHtml(msg)}</div>
+                <div class="wa-message-time">${timeStr} <svg class="wa-tick" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
             </div>
         `;
         chatBody.insertAdjacentHTML('beforeend', bubbleHtml);
         chatBody.scrollTop = chatBody.scrollHeight;
     }
-    
+
     try {
-        let opsList = [];
-        try {
-            const opsDoc = await db.collection("ayarlar").doc("operators").get();
-            if (opsDoc.exists && opsDoc.data().list) {
-                opsList = opsDoc.data().list;
-                if (!opsList.includes("Admin")) {
-                    opsList.push("Admin");
+        // 1. Hedef operatör listesini önbellekten anında al (Android'de ağ bekletmesini önle)
+        let opsList = Array.isArray(cachedOperatorsList) && cachedOperatorsList.length > 0
+            ? [...cachedOperatorsList]
+            : ['Admin'];
+
+        if (opsList.length <= 1) {
+            try {
+                const opsDoc = await Promise.race([
+                    db.collection("ayarlar").doc("operators").get(),
+                    new Promise(resolve => setTimeout(() => resolve(null), 2000))
+                ]);
+                if (opsDoc && opsDoc.exists && Array.isArray(opsDoc.data().list)) {
+                    opsList = [...opsDoc.data().list];
+                    if (!opsList.includes("Admin")) opsList.push("Admin");
+                    cachedOperatorsList = [...opsList];
                 }
+            } catch (err) {
+                console.warn("Operatör listesi alınamadı, varsayılan kullanılıyor:", err);
             }
-        } catch(err) {
-            console.log("Ops err", err);
         }
 
-        const trMonths = ["Ocak", "Åubat", "Mart", "Nisan", "MayÄ±s", "Haziran", "Temmuz", "AÄŸustos", "EylÃ¼l", "Ekim", "KasÄ±m", "AralÄ±k"];
+        const trMonths = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
         const now = new Date();
         const dateStr = `${now.getDate()} ${trMonths[now.getMonth()]} ${now.getFullYear()}, ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} UTC+3`;
 
-        await db.collection("mesajlar").add({
-            isim: "Sahadan Bildirim",
-            gonderen: "Sahadan Bildirim",
-            sender: "Sahadan Bildirim", 
-            mesaj: msg,
-            text: msg, 
-            tarih: dateStr,
-            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-            metin: msg,
-            hedefKullanicilar: opsList,
-            oku: [],
-            "olusturulma tarihi": firebase.firestore.FieldValue.serverTimestamp()
+        // 2. Android Firestore yazma optimizasyonu:
+        // Benzersiz belge kimliğiyle her iki koleksiyona paralel yaz ve yavaş ağda UI'ı kilitleme.
+        const mesajRef = db.collection("mesajlar").doc();
+        const messageRef = db.collection("messages").doc();
+
+        const writeAllPromise = Promise.all([
+            mesajRef.set({
+                isim: "Sahadan Bildirim",
+                gonderen: "Sahadan Bildirim",
+                sender: "Sahadan Bildirim",
+                mesaj: msg,
+                text: msg,
+                tarih: dateStr,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                metin: msg,
+                hedefKullanicilar: opsList,
+                oku: [],
+                "olusturulma tarihi": firebase.firestore.FieldValue.serverTimestamp()
+            }),
+            messageRef.set({
+                sender: "Sahadan Bildirim",
+                text: msg,
+                targetUsers: opsList,
+                readBy: [],
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            })
+        ]);
+
+        const writeResult = await Promise.race([
+            writeAllPromise.then(() => 'saved'),
+            new Promise(resolve => setTimeout(() => resolve('queued'), 5000))
+        ]);
+
+        writeAllPromise.catch(bgErr => {
+            console.error("Arka plan mesaj senkronizasyon hatası:", bgErr);
         });
-        
-        await db.collection("messages").add({
-            sender: "Sahadan Bildirim",
-            text: msg,
-            targetUsers: opsList, 
-            readBy: [],
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        
-        // Change single tick to double blue tick
-        if (chatBody) {
-            const lastTick = chatBody.querySelector('.wa-sent:last-child .wa-tick');
-            if (lastTick) {
-                lastTick.outerHTML = '<svg class="wa-tick" viewBox="0 0 24 24" width="14" height="14" stroke="#53bdeb" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:-2px;"><polyline points="18 6 7 17 2 12"></polyline><polyline points="22 10 11 21 7 17"></polyline></svg>';
+
+        // Çift mavi tik güncellemesi
+        const sentEl = document.getElementById(bubbleId);
+        if (sentEl) {
+            const tickEl = sentEl.querySelector('.wa-tick');
+            if (tickEl) {
+                tickEl.outerHTML = '<svg class="wa-tick" viewBox="0 0 24 24" width="14" height="14" stroke="#53bdeb" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 6 7 17 2 12"></polyline><polyline points="22 10 11 21 7 17"></polyline></svg>';
             }
         }
-        
-        // YanÄ±t animasyonu ve modal kapama
-        const typingId2 = 'typing-reply-2';
-        chatBody.insertAdjacentHTML('beforeend', `<div class="wa-message wa-received" id="${typingId2}"><div class="wa-message-text" style="color:#aaa; font-style:italic; padding: 2px 5px;">YazÄ±yor...</div></div>`);
-        chatBody.scrollTop = chatBody.scrollHeight;
-        
-        setTimeout(() => {
-            document.getElementById(typingId2)?.remove();
-            chatBody.insertAdjacentHTML('beforeend', `<div class="wa-message wa-received"><div class="wa-message-text">Teşekkürler, mesajın bakım birimine iletilmiştir.</div></div>`);
+
+        const confirmText = writeResult === 'queued'
+            ? 'Mesajınız gönderim sırasına alındı ve bağlantı sağlandığında bakım ekibine iletilecektir.'
+            : 'Teşekkürler, mesajınız bakım ekibine başarıyla iletildi.';
+
+        window.showWaInlineNotice('Mesajınız iletildi ✓', 'success', 2600);
+
+        // Yanıt balonunu göster ve butonu tekrar aç
+        if (chatBody) {
+            const typingId = 'typing-reply-' + Date.now();
+            chatBody.insertAdjacentHTML('beforeend', `<div class="wa-message wa-received" id="${typingId}"><div class="wa-message-text" style="color:#667781; font-style:italic;">Yazıyor...</div></div>`);
             chatBody.scrollTop = chatBody.scrollHeight;
-            
-            setTimeout(() => {
-                document.getElementById('whatsappMessageModal').classList.add('hidden');
-                msgInput.value = "";
-                msgInput.style.height = '';
-                if (sendBtn) {
-                    sendBtn.disabled = false;
-                    sendBtn.style.opacity = '1';
-                }
-                if (chatBody) {
-                    const sentBubbles = chatBody.querySelectorAll('.wa-sent');
-                    sentBubbles.forEach(b => b.remove());
-                }
-            }, 2000);
-        }, 1200);
-        
+
+            const t1 = setTimeout(() => {
+                document.getElementById(typingId)?.remove();
+                const replyTime = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                chatBody.insertAdjacentHTML('beforeend', `<div class="wa-message wa-received"><div class="wa-message-text">${confirmText}</div><div class="wa-message-time">${replyTime}</div></div>`);
+                chatBody.scrollTop = chatBody.scrollHeight;
+
+                const t2 = setTimeout(() => {
+                    // Kullanıcı yeni bir mesaj yazmaya başlamadıysa modalı kapat
+                    const currentVal = document.getElementById('msgContent')?.value.trim() || '';
+                    if (!currentVal) {
+                        window.closeWhatsappModal();
+                    }
+                }, 2200);
+                waActiveTimers.push(t2);
+            }, 650);
+            waActiveTimers.push(t1);
+        }
+
     } catch (e) {
-        console.error(e);
-        alert("Mesaj gÃ¶nderilirken hata oluÅŸtu. LÃ¼tfen tekrar deneyin.");
+        console.error("Mesaj gönderme hatası:", e);
+        window.showWaInlineNotice('Mesaj gönderilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.', 'error', 4500);
+        // Kullanıcının yazdığı mesajı kaybetmemesi için kutuya geri koy
+        if (msgInput && !msgInput.value) {
+            msgInput.value = msg;
+        }
+    } finally {
+        isSendingWaMessage = false;
         if (sendBtn) {
             sendBtn.disabled = false;
             sendBtn.style.opacity = '1';

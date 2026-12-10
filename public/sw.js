@@ -1,4 +1,4 @@
-const CACHE_NAME = 'akg-bakim-is-istek-v38';
+const CACHE_NAME = 'akg-bakim-is-istek-v39';
 const urlsToCache = [
   './',
   './index.html',
@@ -44,8 +44,20 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  // Sadece HTTP/HTTPS GET isteklerini önbellekle (POST ve Firebase mutasyonları doğrudan ağa gider)
+  // Sadece ayni kaynakli (same-origin) HTTP/HTTPS GET isteklerini onbellekle.
+  // Firebase / Firestore (firestore.googleapis.com), Storage ve harici API akislarina kesinlikle mudahale etme!
   if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) {
+    return;
+  }
+
+  let requestUrl;
+  try {
+    requestUrl = new URL(event.request.url);
+  } catch (e) {
+    return;
+  }
+
+  if (requestUrl.origin !== self.location.origin) {
     return;
   }
 

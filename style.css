@@ -1296,9 +1296,17 @@ body.modern-portal {
     border-top-left-radius: 4px;
 }
 
+.wa-sent {
+    background: #d9fdd3;
+    align-self: flex-end;
+    border-top-right-radius: 4px;
+}
+
 .wa-message-text {
     color: #111b21;
     font-size: 0.92rem;
+    word-break: break-word;
+    white-space: pre-wrap;
 }
 
 .wa-message-time {
@@ -1307,18 +1315,48 @@ body.modern-portal {
     float: right;
     margin-left: 10px;
     margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.wa-inline-notice {
+    padding: 8px 14px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-align: center;
+    border-top: 1px solid #fde68a;
+    flex-shrink: 0;
+}
+
+.wa-inline-notice.is-error {
+    background: #fee2e2;
+    color: #991b1b;
+    border-top-color: #fecaca;
+}
+
+.wa-inline-notice.is-success {
+    background: #dcfce7;
+    color: #166534;
+    border-top-color: #bbf7d0;
 }
 
 .wa-input-area {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 8px;
-    padding: 10px 14px;
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom, 10px)) 12px;
     background: #f0f2f5;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 5;
 }
 
 .wa-input-wrapper {
     flex: 1;
+    min-width: 0;
     background: #ffffff;
     border-radius: 24px;
     padding: 4px 14px;
@@ -1329,16 +1367,28 @@ body.modern-portal {
     width: 100%;
     border: none;
     background: transparent;
+    color: #111b21;
     padding: 8px 0;
-    font-size: 0.95rem;
+    font-size: 1rem;
+    line-height: 1.35;
+    max-height: 110px;
+    overflow-y: auto;
     font-family: inherit;
     outline: none;
     resize: none;
+    display: block;
+}
+
+.wa-input::placeholder {
+    color: #667781;
 }
 
 .wa-send-btn {
-    width: 44px;
-    height: 44px;
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    min-height: 46px;
+    flex-shrink: 0;
     border-radius: 50%;
     background: var(--accent-wa);
     color: white;
@@ -1348,11 +1398,17 @@ body.modern-portal {
     justify-content: center;
     cursor: pointer;
     box-shadow: 0 2px 6px rgba(37, 211, 102, 0.4);
-    transition: transform 0.2s;
+    transition: transform 0.2s, opacity 0.2s;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
 .wa-send-btn:hover {
     transform: scale(1.06);
+}
+
+.wa-send-btn:active {
+    transform: scale(0.95);
 }
 
 /* ==========================================================================
@@ -3221,15 +3277,18 @@ html, body {
     #whatsappMessageModal.modal-overlay {
         padding: 0 !important;
         margin: 0 !important;
-        width: 100vw !important;
+        width: 100% !important;
         max-width: 100vw !important;
+        height: 100% !important;
+        height: 100dvh !important;
+        align-items: stretch !important;
     }
 
     .fault-board-dialog {
         width: 100vw !important;
         max-width: 100vw !important;
-        height: 100vh !important;
-        max-height: 100vh !important;
+        height: 100% !important;
+        max-height: 100dvh !important;
         padding: 0 !important;
         margin: 0 !important;
         border-radius: 0 !important;
@@ -3239,11 +3298,12 @@ html, body {
 
     .whatsapp-modal-content {
         max-width: 100vw !important;
-        width: 100vw !important;
-        height: 100vh !important;
-        max-height: 100vh !important;
+        width: 100% !important;
+        height: 100% !important;
+        max-height: 100% !important;
         border-radius: 0 !important;
         margin: 0 !important;
+        padding-bottom: 0 !important;
     }
 }
 
@@ -3448,7 +3508,10 @@ button, .glass-icon-btn, .btn-ileri, .btn-ileri-full, .shift-quick-btn, .job-qui
 }
 
 /* Modallarda Alt Safe Area Desteği */
-.whatsapp-modal-content,
+.whatsapp-modal-content {
+    padding-top: var(--sat) !important;
+}
+
 .fault-board-dialog,
 .summary-overlay {
     padding-top: var(--sat) !important;
