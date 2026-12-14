@@ -1930,11 +1930,11 @@ body.tour-mode-active .assistant-bubble {
     transition: opacity 0.2s ease;
 }
 
-/* Usta Asistan Konuşma Balonundaki Kullanıcı Adı (Fuat Çetin) - Özel Farklı Renk Rozeti */
+/* Usta Asistan Konuşma Balonundaki Kullanıcı Adı - Yüksek Kontrast */
 .asst-user-name {
-    color: #000000 !important; /* Sarı Zemin Üzerinde Net Siyah */
-    background: var(--brand-primary) !important;
-    border: 1.5px solid #fde047 !important;
+    color: #0f172a !important;
+    background: #fef08a !important;
+    border: 1.5px solid #eab308 !important;
     font-weight: 800 !important;
     padding: 2px 8px !important;
     border-radius: 6px !important;
@@ -1942,23 +1942,23 @@ body.tour-mode-active .assistant-bubble {
     vertical-align: baseline !important;
     margin: 0 2px !important;
     letter-spacing: -0.01em !important;
-    box-shadow: 0 2px 10px rgba(250, 204, 21, 0.45) !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12) !important;
     transition: all 0.2s ease;
 }
 
 /* Usta Asistan Konuşma Balonundaki Diğer Dinamik Değerler (Bölüm, Makine, Vardiya vb.) */
 .asst-dynamic-val {
-    color: #fef08a !important; /* Canlı Açık Sarı */
+    color: #0f172a !important;
     font-weight: 700 !important;
-    background: rgba(250, 204, 21, 0.14) !important;
+    background: #f1f5f9 !important;
     padding: 2px 7px !important;
     border-radius: 6px !important;
-    border: 1px solid rgba(250, 204, 21, 0.35) !important;
+    border: 1px solid #cbd5e1 !important;
     display: inline-block !important;
     vertical-align: baseline !important;
     margin: 0 2px !important;
     letter-spacing: -0.01em !important;
-    box-shadow: 0 1px 4px rgba(250, 204, 21, 0.15) !important;
+    box-shadow: none !important;
 }
 
 #sum-name {
@@ -1967,8 +1967,13 @@ body.tour-mode-active .assistant-bubble {
 }
 
 #sum-name .asst-user-name {
-    font-size: 1.05rem;
-    padding: 3px 10px !important;
+    background: transparent !important;
+    color: #0f172a !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    font-size: inherit !important;
 }
 
 .assistant-hint {
@@ -2900,8 +2905,8 @@ html, body {
         flex-direction: column !important;
         justify-content: space-between !important;
         box-shadow: 0 24px 50px -10px rgba(15, 23, 42, 0.28) !important;
-        background: #ffffff !important;
-        color: #0f172a !important;
+        background: #ffffff;
+        color: #0f172a;
     }
 
     .summary-header {
@@ -3237,7 +3242,6 @@ html, body {
     .summary-card-container {
         padding: 16px 14px !important;
         border-radius: 18px !important;
-        background: #ffffff !important;
     }
 }
 
@@ -3406,6 +3410,244 @@ input:focus, textarea:focus {
     font-size: 0.94rem !important;
     letter-spacing: -0.01em;
 }
+
+/* ==========================================================================
+   TALEP ÖZETİ DİNAMİK İŞ TÜRÜ ARKA PLAN TEMALARI (Yüksek Kontrast)
+   ========================================================================== */
+
+/* Ortak: Renkli özet kartında değer kutuları ve butonlar her zaman net görünür */
+#summaryOverlay[class*="summary-theme-"] .summary-card-container .t-val,
+#summaryOverlay[class*="summary-theme-"] #sum-name,
+#summaryOverlay[class*="summary-theme-"] #sum-dept,
+#summaryOverlay[class*="summary-theme-"] #sum-mach,
+#summaryOverlay[class*="summary-theme-"] #sum-shift,
+#summaryOverlay[class*="summary-theme-"] #sum-job,
+#summaryOverlay[class*="summary-theme-"] #sum-desc {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid rgba(15, 23, 42, 0.16) !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+}
+
+#summaryOverlay[class*="summary-theme-"] .btn-summary-back {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #0f172a !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14) !important;
+}
+
+#summaryOverlay[class*="summary-theme-"] .photo-btn-summary {
+    background: #ffffff !important;
+    color: #1d4ed8 !important;
+    border: 1.5px solid #1d4ed8 !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14) !important;
+}
+
+#summaryOverlay[class*="summary-theme-"] .btn-summary-submit {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28) !important;
+}
+
+/* 1. ELEKTRİK ARIZA -> Sarı Arka Plan */
+#summaryOverlay.summary-theme-elektrik .summary-card-container {
+    background: #facc15 !important;
+    border: 2px solid #ca8a04 !important;
+    border-top: 5px solid #0f172a !important;
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-elektrik .summary-header {
+    border-bottom-color: rgba(15, 23, 42, 0.2) !important;
+}
+#summaryOverlay.summary-theme-elektrik .summary-badge {
+    background: rgba(15, 23, 42, 0.12) !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, 0.25) !important;
+}
+#summaryOverlay.summary-theme-elektrik .summary-title,
+#summaryOverlay.summary-theme-elektrik .summary-card-container .t-title {
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-elektrik .timeline-item {
+    border-left-color: rgba(15, 23, 42, 0.28) !important;
+}
+#summaryOverlay.summary-theme-elektrik .summary-card-container .t-icon {
+    background: #0f172a !important;
+    color: #facc15 !important;
+    box-shadow: 0 0 0 3px #facc15 !important;
+}
+#summaryOverlay.summary-theme-elektrik .summary-card-container .close-modal {
+    background: rgba(255, 255, 255, 0.85) !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, 0.25) !important;
+}
+
+/* 2. MEKANİK ARIZA -> Mavi / Turkuaz Arka Plan */
+#summaryOverlay.summary-theme-mekanik .summary-card-container {
+    background: #38bdf8 !important;
+    border: 2px solid #0284c7 !important;
+    border-top: 5px solid #0f172a !important;
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-mekanik .summary-header {
+    border-bottom-color: rgba(15, 23, 42, 0.2) !important;
+}
+#summaryOverlay.summary-theme-mekanik .summary-badge {
+    background: rgba(15, 23, 42, 0.12) !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, 0.25) !important;
+}
+#summaryOverlay.summary-theme-mekanik .summary-title,
+#summaryOverlay.summary-theme-mekanik .summary-card-container .t-title {
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-mekanik .timeline-item {
+    border-left-color: rgba(15, 23, 42, 0.28) !important;
+}
+#summaryOverlay.summary-theme-mekanik .summary-card-container .t-icon {
+    background: #0f172a !important;
+    color: #38bdf8 !important;
+    box-shadow: 0 0 0 3px #38bdf8 !important;
+}
+#summaryOverlay.summary-theme-mekanik .summary-card-container .close-modal {
+    background: rgba(255, 255, 255, 0.85) !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, 0.25) !important;
+}
+
+/* 3. PLANLI BAKIM KODU -> Turuncu Arka Plan */
+#summaryOverlay.summary-theme-planli .summary-card-container {
+    background: #fb923c !important;
+    border: 2px solid #c2410c !important;
+    border-top: 5px solid #0f172a !important;
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-planli .summary-header {
+    border-bottom-color: rgba(15, 23, 42, 0.2) !important;
+}
+#summaryOverlay.summary-theme-planli .summary-badge {
+    background: rgba(15, 23, 42, 0.12) !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, 0.25) !important;
+}
+#summaryOverlay.summary-theme-planli .summary-title,
+#summaryOverlay.summary-theme-planli .summary-card-container .t-title {
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-planli .timeline-item {
+    border-left-color: rgba(15, 23, 42, 0.28) !important;
+}
+#summaryOverlay.summary-theme-planli .summary-card-container .t-icon {
+    background: #0f172a !important;
+    color: #fb923c !important;
+    box-shadow: 0 0 0 3px #fb923c !important;
+}
+#summaryOverlay.summary-theme-planli .summary-card-container .close-modal {
+    background: rgba(255, 255, 255, 0.85) !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, 0.25) !important;
+}
+
+/* 4. İŞ GÜVENLİĞİ !!! -> Kırmızı Arka Plan */
+#summaryOverlay.summary-theme-isg .summary-card-container {
+    background: #dc2626 !important;
+    border: 2px solid #991b1b !important;
+    border-top: 5px solid #ffffff !important;
+    color: #ffffff !important;
+}
+#summaryOverlay.summary-theme-isg .summary-header {
+    border-bottom-color: rgba(255, 255, 255, 0.3) !important;
+}
+#summaryOverlay.summary-theme-isg .summary-badge {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.45) !important;
+}
+#summaryOverlay.summary-theme-isg .summary-title,
+#summaryOverlay.summary-theme-isg .summary-card-container .t-title {
+    color: #ffffff !important;
+}
+#summaryOverlay.summary-theme-isg .timeline-item {
+    border-left-color: rgba(255, 255, 255, 0.45) !important;
+}
+#summaryOverlay.summary-theme-isg .summary-card-container .t-icon {
+    background: #ffffff !important;
+    color: #dc2626 !important;
+    box-shadow: 0 0 0 3px #dc2626 !important;
+}
+#summaryOverlay.summary-theme-isg .summary-card-container .close-modal {
+    background: rgba(255, 255, 255, 0.92) !important;
+    color: #991b1b !important;
+    border-color: #ffffff !important;
+}
+
+/* 5. TEKRAR EDEN ARIZA -> Mor Arka Plan */
+#summaryOverlay.summary-theme-tekrar .summary-card-container {
+    background: #9333ea !important;
+    border: 2px solid #6b21a8 !important;
+    border-top: 5px solid #ffffff !important;
+    color: #ffffff !important;
+}
+#summaryOverlay.summary-theme-tekrar .summary-header {
+    border-bottom-color: rgba(255, 255, 255, 0.3) !important;
+}
+#summaryOverlay.summary-theme-tekrar .summary-badge {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.45) !important;
+}
+#summaryOverlay.summary-theme-tekrar .summary-title,
+#summaryOverlay.summary-theme-tekrar .summary-card-container .t-title {
+    color: #ffffff !important;
+}
+#summaryOverlay.summary-theme-tekrar .timeline-item {
+    border-left-color: rgba(255, 255, 255, 0.45) !important;
+}
+#summaryOverlay.summary-theme-tekrar .summary-card-container .t-icon {
+    background: #ffffff !important;
+    color: #9333ea !important;
+    box-shadow: 0 0 0 3px #9333ea !important;
+}
+#summaryOverlay.summary-theme-tekrar .summary-card-container .close-modal {
+    background: rgba(255, 255, 255, 0.92) !important;
+    color: #6b21a8 !important;
+    border-color: #ffffff !important;
+}
+
+/* 6. PERİYODİK / İYİLEŞTİRME -> Opsiyonel Özel İş Türleri */
+#summaryOverlay.summary-theme-periyodik .summary-card-container {
+    background: #60a5fa !important;
+    border: 2px solid #2563eb !important;
+    border-top: 5px solid #0f172a !important;
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-periyodik .summary-title,
+#summaryOverlay.summary-theme-periyodik .summary-card-container .t-title {
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-periyodik .summary-card-container .t-icon {
+    background: #0f172a !important;
+    color: #60a5fa !important;
+    box-shadow: 0 0 0 3px #60a5fa !important;
+}
+
+#summaryOverlay.summary-theme-iyilestirme .summary-card-container {
+    background: #4ade80 !important;
+    border: 2px solid #16a34a !important;
+    border-top: 5px solid #0f172a !important;
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-iyilestirme .summary-title,
+#summaryOverlay.summary-theme-iyilestirme .summary-card-container .t-title {
+    color: #0f172a !important;
+}
+#summaryOverlay.summary-theme-iyilestirme .summary-card-container .t-icon {
+    background: #0f172a !important;
+    color: #4ade80 !important;
+    box-shadow: 0 0 0 3px #4ade80 !important;
+}
+
 
 
 

@@ -50,14 +50,14 @@ const isStandaloneMode = window.matchMedia('(display-mode: standalone)').matches
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=40.0')
+        navigator.serviceWorker.register('sw.js?v=41.0')
             .then(reg => {
                 reg.onupdatefound = () => {
                     const installingWorker = reg.installing;
                     if (installingWorker) {
                         installingWorker.onstatechange = () => {
                             if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                console.log('Yeni AKG Bakım sürümü (v40.0) yüklendi.');
+                                console.log('Yeni AKG Bakım sürümü (v41.0) yüklendi.');
                             }
                         };
                     }
@@ -1105,9 +1105,7 @@ window.bindIleriButtons = bindIleriButtons;
 
 window.showSummaryOverlay = () => {
     const userNameVal = (document.getElementById('userName').value || '').trim();
-    document.getElementById('sum-name').innerHTML = userNameVal 
-        ? `<span class="asst-user-name">${escapeHtml(userNameVal)}</span>` 
-        : '-';
+    document.getElementById('sum-name').innerText = userNameVal || '-';
     const cc = document.getElementById('costCenter');
     let ccText = (cc && cc.selectedIndex >= 0) ? cc.options[cc.selectedIndex].text : '-';
     // Remove prefix for summary display
@@ -1119,107 +1117,77 @@ window.showSummaryOverlay = () => {
     document.getElementById('sum-shift').innerText = (sh && sh.selectedIndex >= 0) ? sh.options[sh.selectedIndex].text : '-';
     const jt = document.getElementById('jobType');
     const overlay = document.getElementById('summaryOverlay');
-    const tIcons = overlay.querySelectorAll('.t-icon');
-    
-    if (jt && jt.selectedIndex >= 0) {
+
+    const themeClasses = [
+        'summary-theme-mekanik',
+        'summary-theme-elektrik',
+        'summary-theme-planli',
+        'summary-theme-isg',
+        'summary-theme-tekrar',
+        'summary-theme-periyodik',
+        'summary-theme-iyilestirme'
+    ];
+    overlay.classList.remove(...themeClasses);
+
+    // Eski inline stilleri temizle ki CSS iş türü temaları net uygulansın
+    overlay.querySelectorAll('.timeline-item').forEach(item => {
+        item.style.backgroundColor = '';
+        item.style.color = '';
+        item.style.padding = '';
+        item.style.marginBottom = '';
+        const svg = item.querySelector('svg');
+        if (svg) svg.style.color = '';
+        const tTitle = item.querySelector('.t-title');
+        if (tTitle) tTitle.style.color = '';
+        const tVal = item.querySelector('.t-val');
+        if (tVal) {
+            tVal.style.backgroundColor = '';
+            tVal.style.color = '';
+            tVal.style.borderRadius = '';
+            tVal.style.padding = '';
+            tVal.style.display = '';
+            tVal.style.fontWeight = '';
+            tVal.style.boxShadow = '';
+        }
+    });
+
+    if (jt && jt.selectedIndex >= 0 && jt.value) {
         const jobText = jt.options[jt.selectedIndex].text;
         document.getElementById('sum-job').innerText = jobText;
-        
-        const checkText = jobText.toUpperCase();
-        document.getElementById('sum-job').innerHTML = window.getJobTypeHTML(jobText);
-        
-        if (/İSG|İSG|GÃœVEN|GUVEN|Ä°Å GÃœVENLÄ°ÄÄ°/i.test(jobText)) {
-            overlay.classList.add('is-isg');
+
+        const upperTr = jobText.toLocaleUpperCase('tr-TR');
+        const upperEn = jobText.toUpperCase();
+        const combined = upperTr + ' ' + upperEn;
+
+        if (combined.includes('İSG') || combined.includes('ISG') || combined.includes('GÜVENLİĞİ') || combined.includes('GUVEN')) {
+            overlay.classList.add('is-isg', 'summary-theme-isg');
             overlay.classList.remove('is-normal');
         } else {
             overlay.classList.remove('is-isg');
             overlay.classList.add('is-normal');
-        }
-        
-        // Sadece yazÄ± deÄŸerlerinin (t-val) arka planlarÄ±nÄ± iÅŸ tÃ¼rÃ¼ rengine boyama (kÃ¶ÅŸesiz)
-        const rowBg = window.getRowBgColor(jobText);
-        const timelineItems = overlay.querySelectorAll('.timeline-item');
-        
-        if (rowBg !== 'transparent') {
-            const rowTextColor = (rowBg === '#FF00FF' || rowBg === '#FF0000') ? '#FFFFFF' : '#000000';
-            timelineItems.forEach(item => {
-                // Konteyneri temizle
-                item.style.backgroundColor = '';
-                item.style.color = '';
-                item.style.padding = '';
-                item.style.marginBottom = '';
-                
-                const svg = item.querySelector('svg');
-                if (svg) svg.style.color = '';
-                
-                const tTitle = item.querySelector('.t-title');
-                if (tTitle) tTitle.style.color = '';
-                
-                // Sadece metinlerin (deÄŸerlerin) arka planÄ±nÄ± boya
-                const tVal = item.querySelector('.t-val');
-                if (tVal) {
-                    tVal.style.backgroundColor = rowBg || '#facc15';
-                    tVal.style.color = rowTextColor || '#000000';
-                    tVal.style.borderRadius = '8px';
-                    tVal.style.padding = '4px 10px';
-                    tVal.style.display = 'inline-block';
-                    tVal.style.fontWeight = '900';
-                    tVal.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.3)';
-                }
-            });
-        } else {
-            timelineItems.forEach(item => {
-                item.style.backgroundColor = '';
-                item.style.color = '';
-                item.style.padding = '';
-                item.style.marginBottom = '';
-                
-                const svg = item.querySelector('svg');
-                if (svg) svg.style.color = '';
-                
-                const tTitle = item.querySelector('.t-title');
-                if (tTitle) tTitle.style.color = '';
-                
-                const tVal = item.querySelector('.t-val');
-                if (tVal) {
-                    tVal.style.backgroundColor = '';
-                    tVal.style.color = '';
-                    tVal.style.borderRadius = '';
-                    tVal.style.padding = '';
-                    tVal.style.display = '';
-                    tVal.style.fontWeight = '';
-                }
-            });
+
+            if (combined.includes('MEKANİK') || combined.includes('MEKANIK')) {
+                overlay.classList.add('summary-theme-mekanik');
+            } else if (combined.includes('ELEKTRİK') || combined.includes('ELEKTRIK')) {
+                overlay.classList.add('summary-theme-elektrik');
+            } else if (combined.includes('PLANLI')) {
+                overlay.classList.add('summary-theme-planli');
+            } else if (combined.includes('TEKRAR')) {
+                overlay.classList.add('summary-theme-tekrar');
+            } else if (combined.includes('PERİYODİK') || combined.includes('PERIYODIK')) {
+                overlay.classList.add('summary-theme-periyodik');
+            } else if (combined.includes('İYİLEŞTİRME') || combined.includes('IYILESTIRME')) {
+                overlay.classList.add('summary-theme-iyilestirme');
+            }
         }
     } else {
         document.getElementById('sum-job').innerText = '-';
         overlay.classList.remove('is-isg');
         overlay.classList.add('is-normal');
-        
-        const timelineItems = overlay.querySelectorAll('.timeline-item');
-        timelineItems.forEach(item => {
-            item.style.backgroundColor = '';
-            item.style.color = '';
-            item.style.padding = '';
-            item.style.marginBottom = '';
-            const svg = item.querySelector('svg');
-            if (svg) svg.style.color = '';
-            const tTitle = item.querySelector('.t-title');
-            if (tTitle) tTitle.style.color = '';
-            const tVal = item.querySelector('.t-val');
-            if (tVal) {
-                tVal.style.backgroundColor = '';
-                tVal.style.color = '';
-                tVal.style.borderRadius = '';
-                tVal.style.padding = '';
-                tVal.style.display = '';
-                tVal.style.fontWeight = '';
-            }
-        });
     }
+
     document.getElementById('sum-desc').innerText = document.getElementById('description').value || '-';
-    
-    document.getElementById('summaryOverlay').classList.remove('hidden');
+    overlay.classList.remove('hidden');
 };
 
 window.closeSummaryOverlay = (e) => {
