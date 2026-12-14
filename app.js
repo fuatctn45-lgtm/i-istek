@@ -50,14 +50,14 @@ const isStandaloneMode = window.matchMedia('(display-mode: standalone)').matches
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=42.0')
+        navigator.serviceWorker.register('sw.js?v=43.0')
             .then(reg => {
                 reg.onupdatefound = () => {
                     const installingWorker = reg.installing;
                     if (installingWorker) {
                         installingWorker.onstatechange = () => {
                             if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                console.log('Yeni AKG Bakım sürümü (v42.0) yüklendi.');
+                                console.log('Yeni AKG Bakım sürümü (v43.0) yüklendi.');
                             }
                         };
                     }
@@ -1846,6 +1846,9 @@ window.menuAction = (action) => {
         if (window.hideWaInlineNotice) window.hideWaInlineNotice();
 
         if (waModal) waModal.classList.remove('hidden');
+        if (window.innerWidth <= 768) {
+            document.body.style.overflow = 'hidden';
+        }
 
         // Android ve iOS'ta mesaj alanı ve gönder butonu anında aktif olsun (bekletme kilidi yok)
         if (msgInput) {
@@ -1862,7 +1865,7 @@ window.menuAction = (action) => {
             chatBody.innerHTML = `
                 <div class="wa-date-chip">Bugün</div>
                 <div class="wa-message wa-received">
-                    <div class="wa-message-text">Merhaba, AKG Bakım Masası'na hoş geldiniz. Açık iş isteğiniz, arızanız, öneri veya talebiniz hakkında mesajınızı aşağıya yazıp hemen gönderebilirsiniz.</div>
+                    <div class="wa-message-text">Merhaba, AKG Bakım Ekibi'ne hoş geldiniz. Açık iş isteğiniz, arızanız, öneri veya talebiniz hakkında mesajınızı aşağıya yazıp hemen gönderebilirsiniz.</div>
                     <div class="wa-message-time">${nowStr}</div>
                 </div>
             `;
@@ -2044,16 +2047,21 @@ window.hideWaInlineNotice = () => {
 window.syncWaModalViewport = () => {
     const waModal = document.getElementById('whatsappMessageModal');
     if (!waModal || waModal.classList.contains('hidden')) return;
-    if (window.innerWidth <= 768 && window.visualViewport) {
-        waModal.style.height = window.visualViewport.height + 'px';
-        waModal.style.top = window.visualViewport.offsetTop + 'px';
+    if (window.innerWidth <= 768) {
+        const vv = window.visualViewport;
+        const visibleHeight = vv ? Math.round(vv.height) : window.innerHeight;
+        const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+        waModal.style.setProperty('height', visibleHeight + 'px', 'important');
+        waModal.style.setProperty('top', offsetTop + 'px', 'important');
+        waModal.style.setProperty('bottom', 'auto', 'important');
         const chatBody = document.getElementById('waChatBody');
         if (chatBody) {
             chatBody.scrollTop = chatBody.scrollHeight;
         }
     } else {
-        waModal.style.height = '';
-        waModal.style.top = '';
+        waModal.style.removeProperty('height');
+        waModal.style.removeProperty('top');
+        waModal.style.removeProperty('bottom');
     }
 };
 
@@ -2063,10 +2071,12 @@ window.closeWhatsappModal = () => {
     const waModal = document.getElementById('whatsappMessageModal');
     const msgInput = document.getElementById('msgContent');
     if (msgInput) msgInput.blur();
+    document.body.style.overflow = '';
     if (waModal) {
         waModal.classList.add('hidden');
-        waModal.style.height = '';
-        waModal.style.top = '';
+        waModal.style.removeProperty('height');
+        waModal.style.removeProperty('top');
+        waModal.style.removeProperty('bottom');
     }
 };
 
@@ -2074,6 +2084,7 @@ if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', window.syncWaModalViewport);
     window.visualViewport.addEventListener('scroll', window.syncWaModalViewport);
 }
+window.addEventListener('resize', window.syncWaModalViewport);
 
 document.addEventListener('DOMContentLoaded', () => {
     // V3: Onbellekten gelebilecek eski menu dugmelerini temizle.
@@ -2092,9 +2103,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const msgInput = document.getElementById('msgContent');
     if (msgInput) {
         msgInput.addEventListener('focus', () => {
+            [60, 220, 450].forEach(delay => {
+                setTimeout(() => {
+                    if (window.syncWaModalViewport) window.syncWaModalViewport();
+                    try { msgInput.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+                }, delay);
+            });
+        });
+        msgInput.addEventListener('blur', () => {
             setTimeout(() => {
                 if (window.syncWaModalViewport) window.syncWaModalViewport();
-            }, 250);
+            }, 120);
         });
         msgInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey) {

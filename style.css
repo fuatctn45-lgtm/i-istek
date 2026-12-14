@@ -3125,8 +3125,7 @@ html, body {
     }
 
     /* DİĞER MODALLAR - SAĞ VE SOL SIFIR */
-    #faultBoardModal.modal-overlay,
-    #whatsappMessageModal.modal-overlay {
+    #faultBoardModal.modal-overlay {
         padding: 0 !important;
         margin: 0 !important;
         width: 100% !important;
@@ -3134,6 +3133,20 @@ html, body {
         height: 100% !important;
         height: 100dvh !important;
         align-items: stretch !important;
+    }
+
+    #whatsappMessageModal.modal-overlay {
+        padding: 0 !important;
+        margin: 0 !important;
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100% !important;
+        max-width: 100vw !important;
+        height: 100dvh;
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+        overflow: hidden !important;
     }
 
     .fault-board-dialog {
@@ -3153,9 +3166,15 @@ html, body {
         width: 100% !important;
         height: 100% !important;
         max-height: 100% !important;
+        min-height: 0 !important;
         border-radius: 0 !important;
         margin: 0 !important;
         padding-bottom: 0 !important;
+    }
+
+    .whatsapp-modal-content .wa-chat-body {
+        min-height: 0 !important;
+        flex: 1 1 auto !important;
     }
 }
 
