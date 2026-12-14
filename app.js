@@ -50,14 +50,14 @@ const isStandaloneMode = window.matchMedia('(display-mode: standalone)').matches
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=43.0')
+        navigator.serviceWorker.register('sw.js?v=44.0')
             .then(reg => {
                 reg.onupdatefound = () => {
                     const installingWorker = reg.installing;
                     if (installingWorker) {
                         installingWorker.onstatechange = () => {
                             if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                console.log('Yeni AKG Bakım sürümü (v43.0) yüklendi.');
+                                console.log('Yeni AKG Bakım sürümü (v44.0) yüklendi.');
                             }
                         };
                     }
@@ -1068,6 +1068,20 @@ function nextStep(currentStepNum) {
     window.nextStep(currentStepNum);
 }
 
+window.prevStep = (currentStepNum) => {
+    if (window.triggerFeedback) window.triggerFeedback();
+
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+    }
+
+    const prevNum = Math.max(1, currentStepNum - 1);
+    window.goToStep(prevNum);
+};
+function prevStep(currentStepNum) {
+    window.prevStep(currentStepNum);
+}
+
 // Android'de dokunmatik olayların güvenli yakalanması için global bağlayıcı
 function bindIleriButtons() {
     document.querySelectorAll('.btn-ileri').forEach(btn => {
@@ -1099,6 +1113,37 @@ function bindIleriButtons() {
 
         btn.addEventListener('touchend', handleAdvancement, { passive: false });
         btn.addEventListener('click', handleAdvancement);
+    });
+
+    document.querySelectorAll('.btn-geri').forEach(btn => {
+        if (btn.dataset.touchBound) return;
+        btn.dataset.touchBound = "true";
+
+        let lastAction = 0;
+        const handleBack = (e) => {
+            const now = Date.now();
+            if (now - lastAction < 350) {
+                if (e && e.preventDefault) e.preventDefault();
+                return;
+            }
+            lastAction = now;
+
+            if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
+
+            const card = btn.closest('.card-step');
+            if (card && card.id) {
+                const stepNum = parseInt(card.id.replace('step', ''), 10);
+                if (!isNaN(stepNum)) {
+                    if (e && e.preventDefault) e.preventDefault();
+                    window.prevStep(stepNum);
+                }
+            }
+        };
+
+        btn.addEventListener('touchend', handleBack, { passive: false });
+        btn.addEventListener('click', handleBack);
     });
 }
 window.bindIleriButtons = bindIleriButtons;

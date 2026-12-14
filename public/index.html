@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-title" content="AKG Bakım">
     <meta name="format-detection" content="telephone=no">
     <meta name="theme-color" content="#ffffff">
-    <link rel="manifest" href="manifest.json?v=43.0">
+    <link rel="manifest" href="manifest.json?v=44.0">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
     <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=43.0">
+    <link rel="stylesheet" href="style.css?v=44.0">
 </head>
 <body class="modern-portal">
     <!-- Ultra-Modern Header Bar -->
@@ -168,10 +168,16 @@
                             <span class="step-tag">Adım 02/06</span>
                             <h2>Bölüm / Departman</h2>
                         </div>
-                        <button type="button" class="btn-ileri" onclick="window.nextStep(2); return false;">
-                            <span>İleri</span>
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </button>
+                        <div class="card-header-actions">
+                            <button type="button" class="btn-geri" onclick="window.prevStep(2); return false;">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                <span>Geri</span>
+                            </button>
+                            <button type="button" class="btn-ileri" onclick="window.nextStep(2); return false;">
+                                <span>İleri</span>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <label class="input-label" for="costCenter">İşin Yapılacağı Bölümü Seçin</label>
@@ -188,10 +194,16 @@
                             <span class="step-tag">Adım 03/06</span>
                             <h2>Ekipman / Makine</h2>
                         </div>
-                        <button type="button" class="btn-ileri" onclick="window.nextStep(3); return false;">
-                            <span>İleri</span>
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </button>
+                        <div class="card-header-actions">
+                            <button type="button" class="btn-geri" onclick="window.prevStep(3); return false;">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                <span>Geri</span>
+                            </button>
+                            <button type="button" class="btn-ileri" onclick="window.nextStep(3); return false;">
+                                <span>İleri</span>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <label class="input-label" for="machine">Arızalı veya Bakım İsteyen Makine</label>
@@ -208,10 +220,16 @@
                             <span class="step-tag">Adım 04/06</span>
                             <h2>Çalışma Vardiyası</h2>
                         </div>
-                        <button type="button" class="btn-ileri" onclick="window.nextStep(4); return false;">
-                            <span>İleri</span>
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </button>
+                        <div class="card-header-actions">
+                            <button type="button" class="btn-geri" onclick="window.prevStep(4); return false;">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                <span>Geri</span>
+                            </button>
+                            <button type="button" class="btn-ileri" onclick="window.nextStep(4); return false;">
+                                <span>İleri</span>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <!-- Saate Göre Otomatik Vardiya Banner -->
@@ -267,10 +285,16 @@
                             <span class="step-tag">Adım 05/06</span>
                             <h2>Arıza / İş Türü</h2>
                         </div>
-                        <button type="button" class="btn-ileri" onclick="window.nextStep(5); return false;">
-                            <span>İleri</span>
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </button>
+                        <div class="card-header-actions">
+                            <button type="button" class="btn-geri" onclick="window.prevStep(5); return false;">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                <span>Geri</span>
+                            </button>
+                            <button type="button" class="btn-ileri" onclick="window.nextStep(5); return false;">
+                                <span>İleri</span>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <!-- Hızlı Arıza Türü Seçim Rozetleri (Sistem Filtrelerine Tam Uyumlu) -->
@@ -337,16 +361,26 @@
                             <span class="step-tag">Adım 06/06</span>
                             <h2>Detaylı Açıklama</h2>
                         </div>
-                        <button type="button" class="btn-ileri ready-summary" onclick="window.nextStep(6); return false;">
-                            <span>Özeti Gör</span>
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </button>
+                        <div class="card-header-actions">
+                            <button type="button" class="btn-geri" onclick="window.prevStep(6); return false;">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                <span>Geri</span>
+                            </button>
+                            <button type="button" class="btn-ileri ready-summary" onclick="window.nextStep(6); return false;">
+                                <span>Özeti Gör</span>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <label class="input-label" for="description">Sorun / Yapılacak İş Detayı</label>
                         <textarea id="description" class="custom-input custom-textarea" rows="4" required placeholder="Sorunu, parça durumunu veya talebinizi detaylıca açıklayınız..."></textarea>
                         
                         <div class="card-action-bar">
+                            <button type="button" class="btn-geri btn-geri-bar" onclick="window.prevStep(6); return false;">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                <span>Geri</span>
+                            </button>
                             <button type="button" class="btn-ileri btn-ileri-full ready-summary" onclick="window.nextStep(6); return false;">
                                 <span>Talebi İncele & Özeti Gör</span>
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -603,6 +637,6 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
-    <script src="app.js?v=43.0"></script>
+    <script src="app.js?v=44.0"></script>
 </body>
 </html>
