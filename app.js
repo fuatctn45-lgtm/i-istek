@@ -53,7 +53,7 @@ if ('serviceWorker' in navigator) {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || swReloading) return;
-        const reloadKey = 'akg_sw_reloaded_v48';
+        const reloadKey = 'akg_sw_reloaded_v49';
         if (sessionStorage.getItem(reloadKey)) return;
         swReloading = true;
         sessionStorage.setItem(reloadKey, '1');
@@ -61,7 +61,7 @@ if ('serviceWorker' in navigator) {
     });
 
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=48.0', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('sw.js?v=49.0', { updateViaCache: 'none' })
             .then(reg => {
                 // İlk açılışta yeni sürüm varsa hemen kontrol et ve uygula
                 reg.update().catch(() => {});
@@ -73,7 +73,7 @@ if ('serviceWorker' in navigator) {
                     if (installingWorker) {
                         installingWorker.onstatechange = () => {
                             if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                console.log('Yeni AKG Bakım sürümü (v48.0) yüklendi, güncelleniyor...');
+                                console.log('Yeni AKG Bakım sürümü (v49.0) yüklendi, güncelleniyor...');
                                 installingWorker.postMessage({ type: 'SKIP_WAITING' });
                             }
                         };

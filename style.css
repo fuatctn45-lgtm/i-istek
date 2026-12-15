@@ -283,10 +283,10 @@ body.modern-portal {
 }
 
 .step-item.active .step-icon {
-    border-color: #b91c1c;
-    background: #dc2626;
+    border-color: #005a94;
+    background: #0074bc;
     color: #ffffff;
-    box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.2), 0 6px 14px rgba(220, 38, 38, 0.32);
+    box-shadow: 0 0 0 4px rgba(0, 116, 188, 0.2), 0 6px 14px rgba(0, 116, 188, 0.32);
     transform: scale(1.22);
 }
 
@@ -318,7 +318,7 @@ body.modern-portal {
 }
 
 .step-item.active .step-text {
-    color: #dc2626;
+    color: #0074bc;
     font-size: 0.8rem;
     font-weight: 900;
     text-decoration: underline;
@@ -2517,10 +2517,10 @@ html, body {
     }
 
     .step-item.active .step-icon {
-        border-color: #b91c1c !important;
-        background: #dc2626 !important;
+        border-color: #005a94 !important;
+        background: #0074bc !important;
         color: #ffffff !important;
-        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22), 0 4px 12px rgba(220, 38, 38, 0.34) !important;
+        box-shadow: 0 0 0 3px rgba(0, 116, 188, 0.22), 0 4px 12px rgba(0, 116, 188, 0.34) !important;
         transform: scale(1.22) !important;
     }
 
@@ -2544,7 +2544,7 @@ html, body {
     .step-item.active .step-text {
         font-size: 0.65rem !important;
         font-weight: 900 !important;
-        color: #dc2626 !important;
+        color: #0074bc !important;
         text-decoration: underline !important;
         text-decoration-thickness: 2px !important;
         text-underline-offset: 2px !important;
