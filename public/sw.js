@@ -1,4 +1,4 @@
-const CACHE_NAME = 'akg-bakim-is-istek-v47';
+const CACHE_NAME = 'akg-bakim-is-istek-v48';
 const urlsToCache = [
   './',
   './index.html',

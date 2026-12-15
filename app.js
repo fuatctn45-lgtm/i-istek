@@ -53,7 +53,7 @@ if ('serviceWorker' in navigator) {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || swReloading) return;
-        const reloadKey = 'akg_sw_reloaded_v47';
+        const reloadKey = 'akg_sw_reloaded_v48';
         if (sessionStorage.getItem(reloadKey)) return;
         swReloading = true;
         sessionStorage.setItem(reloadKey, '1');
@@ -61,7 +61,7 @@ if ('serviceWorker' in navigator) {
     });
 
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=47.0', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('sw.js?v=48.0', { updateViaCache: 'none' })
             .then(reg => {
                 // İlk açılışta yeni sürüm varsa hemen kontrol et ve uygula
                 reg.update().catch(() => {});
@@ -73,7 +73,7 @@ if ('serviceWorker' in navigator) {
                     if (installingWorker) {
                         installingWorker.onstatechange = () => {
                             if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                console.log('Yeni AKG Bakım sürümü (v47.0) yüklendi, güncelleniyor...');
+                                console.log('Yeni AKG Bakım sürümü (v48.0) yüklendi, güncelleniyor...');
                                 installingWorker.postMessage({ type: 'SKIP_WAITING' });
                             }
                         };
@@ -523,7 +523,7 @@ window.submitFaultForm = async (e) => {
             })();
         }
 
-        // Gönderim Başarılı -> Modal'ın 2. Aşamasını ANINDA Aç (Bekletme Yapmadan)
+        // Gönderim Başarılı -> Kısa onay ekranı göster ve otomatik olarak başa dön
         if (loadingState) loadingState.classList.add('hidden');
         if (successState) successState.classList.remove('hidden');
 
@@ -531,17 +531,17 @@ window.submitFaultForm = async (e) => {
         if (form) form.reset();
         window.resetStepper();
         
-        // 10 Saniyelik Otomatik Kapatma Sayacı
-        let secondsLeft = 10;
+        // 3 Saniye sonra otomatik olarak başa (1. adıma) dön — kapatma prosedürü iptal
+        let secondsLeft = 3;
         if (closeCountdown) closeCountdown.innerText = secondsLeft;
         
         clearInterval(closeCountdownTimer);
         closeCountdownTimer = setInterval(() => {
             secondsLeft--;
-            if (closeCountdown) closeCountdown.innerText = secondsLeft;
+            if (closeCountdown) closeCountdown.innerText = Math.max(0, secondsLeft);
             if (secondsLeft <= 0) {
                 clearInterval(closeCountdownTimer);
-                window.closeSystem();
+                window.startNewForm();
             }
         }, 1000);
 
@@ -650,23 +650,21 @@ if (form) {
     });
 }
 
-// Modal Ä°Ã§i ButonlarÄ±n FonksiyonlarÄ±
+// Modal İçi Butonların Fonksiyonları
 window.startNewForm = () => {
     isFaultSubmitting = false;
     if (submitBtn) submitBtn.disabled = false;
     const overlaySubmitBtn = document.getElementById('submitBtnOverlay');
     if (overlaySubmitBtn) overlaySubmitBtn.disabled = false;
     clearInterval(closeCountdownTimer);
-    submissionModal.classList.add('hidden');
+    if (submissionModal) submissionModal.classList.add('hidden');
     window.resetStepper();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
 window.closeSystem = () => {
-    clearInterval(closeCountdownTimer);
-    // Genellikle tarayÄ±cÄ±lar JS ile aÃ§Ä±lmayan pencereleri window.close() ile kapatmaya izin vermez.
-    // Bu yÃ¼zden pencereyi kapatmayÄ± dener, olmazsa ekranÄ± tamamen siyaha Ã§evirir veya "Kapatabilirsiniz" mesajÄ± verir.
-    document.body.innerHTML = '<div style="display:flex; justify-content:center; align-items:center; height:100vh; width:100vw; background:#000; color:#fff; flex-direction:column; font-family:sans-serif;"><h2 style="margin-bottom:1rem;">Sistem KapatÄ±ldÄ±</h2><p style="color:#aaa;">Bu sekmeyi gÃ¼venle kapatabilirsiniz.</p></div>';
-    window.close(); 
+    // Kapatma prosedürü iptal edildi; doğrudan başa dön
+    window.startNewForm();
 };
 
 // Doldurulan form alanlarÄ±nÄ±n (input, select, textarea) yanÄ±p sÃ¶nmesi iÃ§in dinleyici
@@ -1609,21 +1607,25 @@ window.resetStepper = () => {
     document.querySelectorAll('.card-step').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.step-item').forEach(el => el.classList.remove('active'));
     
-    // Ãœst menÃ¼yÃ¼ ve adÄ±mlarÄ± geri getir
+    // Üst menüyü ve adımları geri getir
     const topMenu = document.querySelector('.glass-top-menu');
     const stepperWrapper = document.querySelector('.stepper-wrapper');
     if (topMenu) topMenu.classList.remove('hidden-up');
     if (stepperWrapper) stepperWrapper.classList.remove('stepper-up');
     
-    document.getElementById('step1').classList.add('active');
-    document.getElementById('nav-step1').classList.add('active');
+    const step1 = document.getElementById('step1');
+    const navStep1 = document.getElementById('nav-step1');
+    if (step1) step1.classList.add('active');
+    if (navStep1) {
+        navStep1.classList.add('active');
+        navStep1.scrollIntoView({ behavior: 'smooth', inline: 'center' });
+    }
     
-    document.getElementById('nav-step1').scrollIntoView({ behavior: 'smooth', inline: 'center' });
-    
-    // FotoÄŸraf Butonunu ve SeÃ§imlerini SÄ±fÄ±rla
+    // Fotoğraf Butonunu ve Seçimlerini Sıfırla
     const openPhotoModalBtn = document.getElementById('openPhotoModalBtn');
     if (openPhotoModalBtn) {
-        document.getElementById('photoCompactText').innerText = "Fotoğraf";
+        const photoCompactText = document.getElementById('photoCompactText');
+        if (photoCompactText) photoCompactText.innerText = "Fotoğraf";
         openPhotoModalBtn.style.color = "";
         openPhotoModalBtn.style.background = "";
         openPhotoModalBtn.style.borderColor = "";
@@ -1634,8 +1636,22 @@ window.resetStepper = () => {
         if(fileInput) fileInput.value = "";
     }
     
-    // Formu temizle
-    document.getElementById('faultForm').reset();
+    // Formu ve görsel seçimleri temizle
+    const faultFormEl = document.getElementById('faultForm');
+    if (faultFormEl) faultFormEl.reset();
+    document.querySelectorAll('.custom-select-item.selected, .job-quick-card.selected, .shift-quick-btn.selected').forEach(el => {
+        el.classList.remove('selected');
+    });
+    document.querySelectorAll('.input-filled').forEach(el => el.classList.remove('input-filled'));
+    if (typeof populateMachinesForDepartment === 'function') {
+        populateMachinesForDepartment('');
+    }
+    if (costCenterSelect) {
+        costCenterSelect.dispatchEvent(new Event('optionsUpdated'));
+    }
+    if (window.updateAssistantStep) {
+        window.updateAssistantStep(1);
+    }
 };
 
 window.adminLogin = async () => {

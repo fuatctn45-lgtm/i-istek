@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-title" content="AKG Bakım">
     <meta name="format-detection" content="telephone=no">
     <meta name="theme-color" content="#ffffff">
-    <link rel="manifest" href="manifest.json?v=47.0">
+    <link rel="manifest" href="manifest.json?v=48.0">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
     <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=47.0">
+    <link rel="stylesheet" href="style.css?v=48.0">
 </head>
 <body class="modern-portal">
     <!-- Ultra-Modern Header Bar -->
@@ -503,16 +503,10 @@
                     <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </div>
                 <h3 class="dialog-title">Kayıt Başarıyla İletildi!</h3>
-                <p class="dialog-desc">Talebiniz bakım ekibine anında iletildi ve takip numarası atandı.</p>
+                <p class="dialog-desc">Talebiniz bakım ekibine anında iletildi. Form başa dönüyor...</p>
                 <div class="dialog-actions-vertical" id="successButtonsContainer">
-                    <button type="button" class="btn-dialog-danger" onclick="window.closeSystem()">
-                        Sistemi Kapat (<span id="closeCountdown">10</span>)
-                    </button>
-                    <button type="button" class="btn-dialog-outline" onclick="window.location.reload()">
-                        Ana Sayfaya Dön
-                    </button>
-                    <button type="button" class="btn-dialog-outline" onclick="window.startNewForm()">
-                        Yeni Form Doldur
+                    <button type="button" class="btn-dialog-primary" onclick="window.startNewForm()">
+                        Başa Dön (<span id="closeCountdown">3</span>)
                     </button>
                 </div>
             </div>
@@ -637,6 +631,6 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
-    <script src="app.js?v=47.0"></script>
+    <script src="app.js?v=48.0"></script>
 </body>
 </html>
