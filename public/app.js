@@ -49,15 +49,32 @@ const isIosDevice = /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCa
 const isStandaloneMode = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
 if ('serviceWorker' in navigator) {
+    let swReloading = false;
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || swReloading) return;
+        const reloadKey = 'akg_sw_reloaded_v46';
+        if (sessionStorage.getItem(reloadKey)) return;
+        swReloading = true;
+        sessionStorage.setItem(reloadKey, '1');
+        window.location.reload();
+    });
+
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=44.0')
+        navigator.serviceWorker.register('sw.js?v=46.0', { updateViaCache: 'none' })
             .then(reg => {
+                // İlk açılışta yeni sürüm varsa hemen kontrol et ve uygula
+                reg.update().catch(() => {});
+                if (reg.waiting) {
+                    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                }
                 reg.onupdatefound = () => {
                     const installingWorker = reg.installing;
                     if (installingWorker) {
                         installingWorker.onstatechange = () => {
                             if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                console.log('Yeni AKG Bakım sürümü (v44.0) yüklendi.');
+                                console.log('Yeni AKG Bakım sürümü (v46.0) yüklendi, güncelleniyor...');
+                                installingWorker.postMessage({ type: 'SKIP_WAITING' });
                             }
                         };
                     }
@@ -191,75 +208,165 @@ settingsRef.doc('adminEmail').onSnapshot(doc => {
 }, () => {});
 const dropdownMap = {
     'departments': 'costCenter',
-    // 'machines': 'machine', -> Makineler artÄ±k bÃ¶lÃ¼me gÃ¶re dinamik gelecek
+    // 'machines': 'machine', -> Makineler bölüme göre dinamik gelecek
     'shifts': 'shift',
     'jobTypes': 'jobType'
 };
 
-// BaÄŸÄ±msÄ±z listeleri doldur
-Object.keys(dropdownMap).forEach(cat => {
-    settingsRef.doc(cat).onSnapshot(doc => {
-        const selectEl = document.getElementById(dropdownMap[cat]);
-        if (selectEl && doc.exists) {
-            const list = doc.data().list || [];
-            selectEl.innerHTML = '<option value="">SeÃ§iniz...</option>'; // Always reset first
-            if (list.length > 0) {
-                list.sort().forEach(item => {
-                    const opt = document.createElement('option');
-                    opt.value = item;
-                    opt.textContent = item;
-                    selectEl.appendChild(opt);
-                });
-            } else if (dropdownMap[cat] === 'shift') {
-                ['1.VARDİYA 00:00 //08:00', '2.VARDİYA 08:00 //16:00', '3.VARDİYA 16:00 //24:00'].forEach(item => {
-                    const opt = document.createElement('option');
-                    opt.value = item;
-                    opt.textContent = item;
-                    selectEl.appendChild(opt);
-                });
-            } else if (dropdownMap[cat] === 'jobType') {
-                ['MEKANİK ARIZA', 'ELEKTRİK ARIZA', 'PLANLI BAKIM KODU', 'İŞ GÜVENLİĞİ !!!', 'TEKRAR EDEN ARIZA   !!!!'].forEach(item => {
-                    const opt = document.createElement('option');
-                    opt.value = item;
-                    opt.textContent = item;
-                    selectEl.appendChild(opt);
-                });
-            }
-            if (dropdownMap[cat] === 'shift' && window.applyAutoDetectedShift) {
-                window.applyAutoDetectedShift();
-            }
-        }
-    });
-});
-
-// Maliyet Merkezi -> Makine Dinamik Ä°liÅŸkisi
+// Maliyet Merkezi -> Makine Dinamik İlişkisi
+let currentDepartmentsList = [];
 let currentMachineMap = {};
 const costCenterSelect = document.getElementById('costCenter');
 const machineSelect = document.getElementById('machine');
 
-// EÅŸleÅŸtirme haritasÄ±nÄ± veritabanÄ±ndan dinle
-settingsRef.doc('machineMap').onSnapshot(doc => {
-    if (doc.exists) {
-        currentMachineMap = doc.data();
-    }
-});
+const normalizeLookupKey = (str) => String(str || '').trim().replace(/\s+/g, ' ').toUpperCase();
 
-// BÃ¶lÃ¼m seÃ§ildiÄŸinde makineleri gÃ¼ncelle
-costCenterSelect.addEventListener('change', (e) => {
-    const selectedDept = e.target.value;
-    machineSelect.innerHTML = '<option value="">Ã–nce BÃ¶lÃ¼m SeÃ§iniz...</option>';
-    
-    if (selectedDept && currentMachineMap[selectedDept]) {
-        machineSelect.innerHTML = '<option value="">Makine SeÃ§iniz...</option>';
-        const machList = currentMachineMap[selectedDept];
-        machList.sort().forEach(mach => {
+function getMachinesForDepartment(selectedDept) {
+    if (!selectedDept || !currentMachineMap) return [];
+    if (Array.isArray(currentMachineMap[selectedDept])) {
+        return currentMachineMap[selectedDept];
+    }
+    const targetNorm = normalizeLookupKey(selectedDept);
+    for (const key of Object.keys(currentMachineMap)) {
+        if (normalizeLookupKey(key) === targetNorm && Array.isArray(currentMachineMap[key])) {
+            return currentMachineMap[key];
+        }
+    }
+    return [];
+}
+
+function populateMachinesForDepartment(selectedDept) {
+    if (!machineSelect) return;
+    const prevValue = machineSelect.value;
+
+    if (!selectedDept) {
+        machineSelect.innerHTML = '<option value="">Önce Bölüm Seçiniz...</option>';
+        machineSelect.dispatchEvent(new Event('optionsUpdated'));
+        return;
+    }
+
+    const machList = [...getMachinesForDepartment(selectedDept)];
+    if (machList.length > 0) {
+        machineSelect.innerHTML = '<option value="">Makine Seçiniz...</option>';
+        machList.sort((a, b) => String(a).localeCompare(String(b), 'tr')).forEach(mach => {
             const opt = document.createElement('option');
             opt.value = mach;
             opt.textContent = mach;
             machineSelect.appendChild(opt);
         });
+        if (prevValue && machList.includes(prevValue)) {
+            machineSelect.value = prevValue;
+        }
+    } else {
+        machineSelect.innerHTML = '<option value="">Bu bölümde kayıtlı makine bulunamadı</option>';
     }
+    machineSelect.dispatchEvent(new Event('optionsUpdated'));
+}
+
+function applyDepartmentsList(list) {
+    if (!costCenterSelect || !Array.isArray(list) || list.length === 0) return;
+    currentDepartmentsList = [...list];
+    const prevValue = costCenterSelect.value;
+
+    costCenterSelect.innerHTML = '<option value="">Seçiniz...</option>';
+    [...list].sort((a, b) => String(a).localeCompare(String(b), 'tr')).forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item;
+        opt.textContent = item;
+        costCenterSelect.appendChild(opt);
+    });
+
+    if (prevValue) {
+        const exactMatch = list.find(d => d === prevValue) || list.find(d => normalizeLookupKey(d) === normalizeLookupKey(prevValue));
+        if (exactMatch) {
+            costCenterSelect.value = exactMatch;
+        }
+    }
+
+    costCenterSelect.dispatchEvent(new Event('optionsUpdated'));
+    if (costCenterSelect.value) {
+        populateMachinesForDepartment(costCenterSelect.value);
+    }
+}
+
+function applyMachineMap(mapData) {
+    if (!mapData || typeof mapData !== 'object') return;
+    currentMachineMap = { ...mapData };
+    if (costCenterSelect && costCenterSelect.value) {
+        populateMachinesForDepartment(costCenterSelect.value);
+    }
+}
+
+// Canlı Google Sheets senkronizasyon durumu (eski önbelleğin yeni veriyi ezmesini engeller)
+let hasLiveSheetData = false;
+let isSheetSyncing = false;
+let lastSheetSyncTime = 0;
+
+function applySimpleDropdownList(selectId, list) {
+    const selectEl = document.getElementById(selectId);
+    if (!selectEl) return;
+    const prevVal = selectEl.value;
+    selectEl.innerHTML = '<option value="">Seçiniz...</option>';
+    if (Array.isArray(list) && list.length > 0) {
+        [...list].sort((a, b) => String(a).localeCompare(String(b), 'tr')).forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item;
+            opt.textContent = item;
+            selectEl.appendChild(opt);
+        });
+    } else if (selectId === 'shift') {
+        ['1.VARDİYA 00:00 //08:00', '2.VARDİYA 08:00 //16:00', '3.VARDİYA 16:00 //24:00'].forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item;
+            opt.textContent = item;
+            selectEl.appendChild(opt);
+        });
+    } else if (selectId === 'jobType') {
+        ['MEKANİK ARIZA', 'ELEKTRİK ARIZA', 'PLANLI BAKIM KODU', 'İŞ GÜVENLİĞİ !!!', 'TEKRAR EDEN ARIZA   !!!!'].forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item;
+            opt.textContent = item;
+            selectEl.appendChild(opt);
+        });
+    }
+    if (prevVal) {
+        selectEl.value = prevVal;
+    }
+    selectEl.dispatchEvent(new Event('optionsUpdated'));
+    if (selectId === 'shift' && window.applyAutoDetectedShift) {
+        window.applyAutoDetectedShift();
+    }
+}
+
+// Bağımsız listeleri veritabanından canlı dinle
+Object.keys(dropdownMap).forEach(cat => {
+    settingsRef.doc(cat).onSnapshot(doc => {
+        if (!doc.exists) return;
+        // Canlı tablo zaten okunduysa eski cihaz önbelleğinin listeyi geri almasını engelle
+        if (hasLiveSheetData && (isSheetSyncing || (doc.metadata && doc.metadata.fromCache))) return;
+        const list = doc.data().list || [];
+
+        if (cat === 'departments') {
+            if (list.length > 0) applyDepartmentsList(list);
+            return;
+        }
+        applySimpleDropdownList(dropdownMap[cat], list);
+    });
 });
+
+// Eşleştirme haritasını veritabanından canlı dinle ve açık makine listesini anında güncelle
+settingsRef.doc('machineMap').onSnapshot(doc => {
+    if (!doc.exists) return;
+    if (hasLiveSheetData && (isSheetSyncing || (doc.metadata && doc.metadata.fromCache))) return;
+    applyMachineMap(doc.data());
+});
+
+// Bölüm seçildiğinde makineleri güncelle
+if (costCenterSelect) {
+    costCenterSelect.addEventListener('change', (e) => {
+        populateMachinesForDepartment(e.target.value);
+    });
+}
 
 // İş Türü dropdown değiştiğinde hızlı butonları senkronize et
 const jobTypeSelect = document.getElementById('jobType');
@@ -1609,97 +1716,133 @@ if (descriptionInput) {
     });
 }
 
-// --- OTOMATÄ°K GOOGLE SHEETS SENKRONÄ°ZASYONU ---
-// GÃ¼nde 1 kez ilk giren kiÅŸi Ã¼zerinden listeleri gÃ¼nceller
-async function autoSyncGoogleSheet() {
+// --- OTOMATİK GOOGLE SHEETS CANLI SENKRONİZASYONU ---
+// Sayfa açıldığında güncel makine ve bölüm tablosunu önbelleksiz okur,
+// hem ekrana anında yansıtır hem değişiklik varsa Firestore'u günceller.
+async function autoSyncGoogleSheet(force = false) {
+    if (isSheetSyncing) return;
+    if (!force && lastSheetSyncTime && (Date.now() - lastSheetSyncTime < 45000)) return;
+    isSheetSyncing = true;
     try {
-        const todayStr = new Date().toLocaleDateString('tr-TR'); // Ã–rn: 12.06.2026
-        const syncRef = db.collection('ayarlar').doc('lastSync');
-        const doc = await syncRef.get();
-        
-        if (doc.exists && doc.data().date === todayStr) {
-            return; // BugÃ¼n zaten gÃ¼ncellenmiÅŸ
-        }
+        const fetchGVizJSONP = (url, timeoutMs = 12000) => new Promise((resolve, reject) => {
+            const cb = 'gviz_' + Date.now() + '_' + Math.round(Math.random() * 1000000);
+            const script = document.createElement('script');
+            let settled = false;
 
-        // AynÄ± anda birden fazla cihazÄ±n gÃ¼ncellemesini Ã¶nlemek iÃ§in tarihi hemen yazalÄ±m
-        await syncRef.set({ date: todayStr, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
-        
-        console.log("Google Sheets otomatik senkronizasyon baÅŸlatÄ±lÄ±yor...");
-        
-                // YENÄ°: JSONP ile Google GViz API Ã¼zerinden doÄŸrudan veri Ã§ekme (Proxysiz, CORS engeli yok)
-        const fetchGVizJSONP = (url) => new Promise((resolve, reject) => {
-            const cb = 'gviz_' + Math.round(Math.random() * 1000000);
+            const cleanup = () => {
+                try { delete window[cb]; } catch (_) { window[cb] = undefined; }
+                if (script.parentNode) script.parentNode.removeChild(script);
+            };
+
+            const timer = setTimeout(() => {
+                if (!settled) {
+                    settled = true;
+                    cleanup();
+                    reject(new Error('JSONP zaman aşımı'));
+                }
+            }, timeoutMs);
+
             window[cb] = (data) => {
-                delete window[cb];
-                document.body.removeChild(script);
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                cleanup();
                 resolve(data);
             };
-            const script = document.createElement('script');
-            script.src = url.replace('tqx=out:json', 'tqx=out:json;responseHandler:' + cb);
-            script.onerror = () => reject(new Error('JSONP baÅŸarisiz'));
+
+            script.onerror = () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                cleanup();
+                reject(new Error('JSONP başarısız'));
+            };
+
+            script.src = url.replace('tqx=out:json', 'tqx=out:json;responseHandler:' + cb) + '&_t=' + Date.now();
             document.body.appendChild(script);
         });
 
         const sheetUrl = "https://docs.google.com/spreadsheets/d/1n4FONdt1lCVZ9MwNzkw3O3ljs97nWVshz6Ke6Sn7_zY/gviz/tq?tqx=out:json&gid=1434126787";
         const data = await fetchGVizJSONP(sheetUrl);
-        
+
         const sheetUrl2 = "https://docs.google.com/spreadsheets/d/17SimRKvaSCkCSTQcW8rQzn-xgJX9lpYE0t6FME_qANA/gviz/tq?tqx=out:json&gid=149476655";
         let data2 = null;
         try {
             data2 = await fetchGVizJSONP(sheetUrl2);
-        } catch(err) {
-            console.warn("2. tablo alinamadi: ", err);
+        } catch (err) {
+            console.warn("2. tablo alınamadı:", err);
         }
 
-        if (!data || !data.table || !data.table.rows) throw new Error("Veri alinamadi.");
+        if (!data || !data.table || !data.table.rows) throw new Error("Tablo verisi alınamadı.");
 
         const departments = new Set();
         const machines = new Set();
         const machineMap = {};
-        
         const jobTypes = new Set();
         const shifts = new Set();
 
-        const rawRows = data.table.rows;
-        const rows = [];
-        for(let r of rawRows) {
-            if(r.c) rows.push(r.c);
-        }
+        for (const r of data.table.rows) {
+            if (!r || !r.c) continue;
+            const cols = r.c;
+            if (cols.length < 3) continue;
 
-        for (let i = 0; i < rows.length; i++) {
-            let cols = rows[i];
-            if (cols.length >= 3) {
-                let dept = cols[1] && cols[1].v ? String(cols[1].v).trim().replace(/\n/g, ' ') : '';
-                let mach = cols[2] && cols[2].v ? String(cols[2].v).trim().replace(/\n/g, ' ') : '';
-                
-                if (dept && dept !== 'MALÄ°YET MERKEZÄ°' && !dept.includes("37")) {
-                    dept = dept.toUpperCase();
-                    departments.add(dept);
-                    
-                    if (mach && mach !== 'MAKÄ°NE ADI' && !mach.includes("37")) {
-                        mach = mach.toUpperCase();
-                        machines.add(mach);
-                        
-                        if (!machineMap[dept]) machineMap[dept] = new Set();
-                        machineMap[dept].add(mach);
-                    }
-                }
+            const rawDept = cols[1] && cols[1].v !== null && cols[1].v !== undefined
+                ? String(cols[1].v).trim().replace(/\s+/g, ' ')
+                : '';
+            const rawMach = cols[2] && cols[2].v !== null && cols[2].v !== undefined
+                ? String(cols[2].v).trim().replace(/\s+/g, ' ')
+                : '';
+
+            const deptTrUp = rawDept.toLocaleUpperCase('tr-TR');
+            const machTrUp = rawMach.toLocaleUpperCase('tr-TR');
+
+            // Başlık veya yalnızca sayıdan oluşan alt bilgi satırlarını atla
+            if (
+                !rawDept ||
+                /^\d+$/.test(rawDept) ||
+                deptTrUp.includes('MALİYET MERKEZİ') ||
+                deptTrUp.includes('MALIYET MERKEZI')
+            ) {
+                continue;
+            }
+
+            const dept = rawDept.toUpperCase();
+            departments.add(dept);
+
+            if (
+                rawMach &&
+                machTrUp !== 'MAKİNE ADI' &&
+                machTrUp !== 'MAKINE ADI' &&
+                machTrUp !== 'HAZIRLAYAN' &&
+                machTrUp !== 'FUAT ÇETİN'
+            ) {
+                const mach = rawMach.toUpperCase();
+                machines.add(mach);
+                if (!machineMap[dept]) machineMap[dept] = new Set();
+                machineMap[dept].add(mach);
             }
         }
 
-        const deptArray = Array.from(departments);
-        const machArray = Array.from(machines);
+        const deptArray = Array.from(departments).sort((a, b) => a.localeCompare(b, 'tr'));
+        const machArray = Array.from(machines).sort((a, b) => a.localeCompare(b, 'tr'));
         const finalMap = {};
-        Object.keys(machineMap).forEach(k => { finalMap[k] = Array.from(machineMap[k]); });
+        Object.keys(machineMap).forEach(k => {
+            finalMap[k] = Array.from(machineMap[k]).sort((a, b) => a.localeCompare(b, 'tr'));
+        });
 
         if (data2 && data2.table && data2.table.rows) {
-            for (let r of data2.table.rows) {
-                if (r.c) {
-                    let jt = r.c[6] && r.c[6].v ? String(r.c[6].v).trim().replace(/\n/g, ' ') : '';
-                    if (jt && jt !== 'Ä°Å Ä°STEK TÃœRÃœ') jobTypes.add(jt.toUpperCase());
-                    
-                    let sh = r.c[7] && r.c[7].v ? String(r.c[7].v).trim().replace(/\n/g, ' ') : '';
-                    if (sh && sh !== 'VARDÄ°YA' && sh !== 'VARDIYA') shifts.add(sh.toUpperCase());
+            for (const r of data2.table.rows) {
+                if (!r || !r.c) continue;
+                const jt = r.c[6] && r.c[6].v ? String(r.c[6].v).trim().replace(/\s+/g, ' ') : '';
+                const jtUp = jt.toLocaleUpperCase('tr-TR');
+                if (jt && jtUp !== 'İŞ İSTEK TÜRÜ' && jtUp !== 'IS ISTEK TURU') {
+                    jobTypes.add(jt.toUpperCase());
+                }
+
+                const sh = r.c[7] && r.c[7].v ? String(r.c[7].v).trim().replace(/\s+/g, ' ') : '';
+                const shUp = sh.toLocaleUpperCase('tr-TR');
+                if (sh && shUp !== 'VARDİYA' && shUp !== 'VARDIYA') {
+                    shifts.add(sh.toUpperCase());
                 }
             }
         }
@@ -1707,22 +1850,72 @@ async function autoSyncGoogleSheet() {
         const jobTypeArray = Array.from(jobTypes);
         const shiftArray = Array.from(shifts);
 
-        if (deptArray.length > 0) await db.collection('ayarlar').doc('departments').set({ list: deptArray });
-        if (machArray.length > 0) await db.collection('ayarlar').doc('machines').set({ list: machArray });
-        if (Object.keys(finalMap).length > 0) await db.collection('ayarlar').doc('machineMap').set(finalMap);
-        if (jobTypeArray.length > 0) await db.collection('ayarlar').doc('jobTypes').set({ list: jobTypeArray });
-        if (shiftArray.length > 0) await db.collection('ayarlar').doc('shifts').set({ list: shiftArray });
-        
-        console.log("Google Sheets otomatik senkronizasyon tamamlandı.");
+        // 1. Önce bu cihazdaki ekrana ANINDA uygula (Firestore gecikse veya önbellek eski olsa bile yeni makineler hemen görünsün)
+        hasLiveSheetData = true;
+        lastSheetSyncTime = Date.now();
+        if (deptArray.length > 0) applyDepartmentsList(deptArray);
+        if (Object.keys(finalMap).length > 0) applyMachineMap(finalMap);
+        if (jobTypeArray.length > 0) applySimpleDropdownList('jobType', jobTypeArray);
+        if (shiftArray.length > 0) applySimpleDropdownList('shift', shiftArray);
+
+        // 2. Değişiklik varsa Firestore'u güncelle
+        const normalizeMapForCompare = (m) => {
+            const out = {};
+            Object.keys(m || {}).sort().forEach(k => {
+                out[k] = Array.isArray(m[k]) ? [...m[k]].sort() : [];
+            });
+            return JSON.stringify(out);
+        };
+
+        let shouldWriteToFirestore = true;
+        try {
+            const existingMapDoc = await db.collection('ayarlar').doc('machineMap').get({ source: 'server' });
+            const existingDeptDoc = await db.collection('ayarlar').doc('departments').get({ source: 'server' });
+            if (existingMapDoc.exists && existingDeptDoc.exists) {
+                const sameMap = normalizeMapForCompare(existingMapDoc.data()) === normalizeMapForCompare(finalMap);
+                const prevDepts = Array.isArray(existingDeptDoc.data().list) ? [...existingDeptDoc.data().list].sort() : [];
+                const sameDepts = JSON.stringify(prevDepts) === JSON.stringify([...deptArray].sort());
+                if (sameMap && sameDepts) {
+                    shouldWriteToFirestore = false;
+                }
+            }
+        } catch (_) {
+            // Sunucu karşılaştırması başarısızsa senkronize etmeyi dene
+        }
+
+        if (shouldWriteToFirestore) {
+            const writes = [];
+            if (deptArray.length > 0) writes.push(db.collection('ayarlar').doc('departments').set({ list: deptArray }));
+            if (machArray.length > 0) writes.push(db.collection('ayarlar').doc('machines').set({ list: machArray }));
+            if (Object.keys(finalMap).length > 0) writes.push(db.collection('ayarlar').doc('machineMap').set(finalMap));
+            if (jobTypeArray.length > 0) writes.push(db.collection('ayarlar').doc('jobTypes').set({ list: jobTypeArray }));
+            if (shiftArray.length > 0) writes.push(db.collection('ayarlar').doc('shifts').set({ list: shiftArray }));
+            writes.push(db.collection('ayarlar').doc('lastSync').set({
+                date: new Date().toLocaleDateString('tr-TR'),
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            }));
+            await Promise.all(writes);
+            console.log("Google Sheets canlı senkronizasyon tamamlandı: " + deptArray.length + " bölüm, " + machArray.length + " makine.");
+        }
     } catch (err) {
-        console.error("Otomatik senkronizasyon başarısız:", err);
+        console.warn("Otomatik Google Sheets senkronizasyonu atlandı:", err);
+    } finally {
+        isSheetSyncing = false;
     }
 }
 
-// Uygulama açıldığında otomatik senkronizasyonu tetikle
-setTimeout(() => {
-    autoSyncGoogleSheet();
-}, 1000);
+// İlk açılışta hiç beklemeden güncel makineleri Google E-Tablo'dan çek
+autoSyncGoogleSheet(true);
+
+// Uygulama arka plandan öne geldiğinde veya internet geri geldiğinde otomatik tazele
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+        autoSyncGoogleSheet(false);
+    }
+});
+window.addEventListener('online', () => {
+    autoSyncGoogleSheet(true);
+});
 
 
 
@@ -1827,13 +2020,24 @@ function makeSelectSearchable(selectId) {
     
     const observer = new MutationObserver(() => render());
     observer.observe(select, { childList: true });
+    select.addEventListener('optionsUpdated', () => {
+        render();
+        if (!select.value) {
+            list.scrollTop = 0;
+        }
+    });
     
     render();
 }
 
-setTimeout(() => {
+const initSearchableSelects = () => {
     ['costCenter', 'machine'].forEach(id => makeSelectSearchable(id));
-}, 500);
+};
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSearchableSelects);
+} else {
+    initSearchableSelects();
+}
 
 
 

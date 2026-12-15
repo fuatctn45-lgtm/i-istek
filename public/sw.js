@@ -1,4 +1,4 @@
-const CACHE_NAME = 'akg-bakim-is-istek-v44';
+const CACHE_NAME = 'akg-bakim-is-istek-v46';
 const urlsToCache = [
   './',
   './index.html',
@@ -26,6 +26,12 @@ self.addEventListener('install', event => {
     })
   );
   self.skipWaiting();
+});
+
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', event => {
@@ -62,7 +68,7 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then(response => {
         if (response && response.status === 200 && response.type === 'basic') {
           const responseClone = response.clone();

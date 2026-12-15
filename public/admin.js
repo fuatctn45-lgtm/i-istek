@@ -1,4 +1,4 @@
-﻿// Yetki Kontrolü
+// Yetki Kontrolü
 if (sessionStorage.getItem('isAdmin') !== 'true') {
     alert("Bu sayfaya erişim yetkiniz yok. Lütfen giriş yapın.");
     window.location.href = 'dashboard.html';
@@ -105,16 +105,41 @@ window.fetchGoogleSheet = async () => {
     btn.innerHTML = "⏳ Tablolara Bağlanıyor...";
 
     try {
-        const fetchGVizJSONP = (url) => new Promise((resolve, reject) => {
-            const cb = 'gviz_' + Math.round(Math.random() * 1000000);
+        const fetchGVizJSONP = (url, timeoutMs = 15000) => new Promise((resolve, reject) => {
+            const cb = 'gviz_' + Date.now() + '_' + Math.round(Math.random() * 1000000);
+            const script = document.createElement('script');
+            let settled = false;
+
+            const cleanup = () => {
+                try { delete window[cb]; } catch (_) { window[cb] = undefined; }
+                if (script.parentNode) script.parentNode.removeChild(script);
+            };
+
+            const timer = setTimeout(() => {
+                if (!settled) {
+                    settled = true;
+                    cleanup();
+                    reject(new Error('JSONP zaman aşımı'));
+                }
+            }, timeoutMs);
+
             window[cb] = (data) => {
-                delete window[cb];
-                document.body.removeChild(script);
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                cleanup();
                 resolve(data);
             };
-            const script = document.createElement('script');
-            script.src = url.replace('tqx=out:json', 'tqx=out:json;responseHandler:' + cb);
-            script.onerror = () => reject(new Error('JSONP başarisiz'));
+
+            script.onerror = () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                cleanup();
+                reject(new Error('JSONP başarısız'));
+            };
+
+            script.src = url.replace('tqx=out:json', 'tqx=out:json;responseHandler:' + cb) + '&_t=' + Date.now();
             document.body.appendChild(script);
         });
 
@@ -126,10 +151,10 @@ window.fetchGoogleSheet = async () => {
         try {
             data2 = await fetchGVizJSONP(sheetUrl2);
         } catch(err) {
-            console.warn("2. tablo alinamadi: ", err);
+            console.warn("2. tablo alınamadı: ", err);
         }
 
-        if (!data || !data.table || !data.table.rows) throw new Error("Veri alinamadi.");
+        if (!data || !data.table || !data.table.rows) throw new Error("Veri alınamadı.");
 
         const departments = new Set();
         const machines = new Set();
@@ -138,48 +163,62 @@ window.fetchGoogleSheet = async () => {
         const jobTypes = new Set();
         const shifts = new Set();
 
-        const rawRows = data.table.rows;
-        const rows = [];
-        for(let r of rawRows) {
-            if(r.c) rows.push(r.c);
-        }
+        for (const r of data.table.rows) {
+            if (!r || !r.c) continue;
+            const cols = r.c;
+            if (cols.length < 3) continue;
 
-        for (let i = 0; i < rows.length; i++) {
-            let cols = rows[i];
-            if (cols.length >= 3) {
-                let dept = cols[1] && cols[1].v ? String(cols[1].v).trim().replace(/\n/g, ' ') : '';
-                let mach = cols[2] && cols[2].v ? String(cols[2].v).trim().replace(/\n/g, ' ') : '';
+            const rawDept = cols[1] && cols[1].v !== null && cols[1].v !== undefined
+                ? String(cols[1].v).trim().replace(/\s+/g, ' ')
+                : '';
+            const rawMach = cols[2] && cols[2].v !== null && cols[2].v !== undefined
+                ? String(cols[2].v).trim().replace(/\s+/g, ' ')
+                : '';
 
-                if (dept && dept !== 'MALİYET MERKEZİ' && !dept.includes("37")) {
-                    dept = dept.toUpperCase();
-                    departments.add(dept);
-                    
-                    if (mach && mach !== 'MAKİNE ADI' && !mach.includes("37")) {
-                        mach = mach.toUpperCase();
-                        machines.add(mach);
-                        
-                        // Eşleştirmeyi kaydet
-                        if (!machineMap[dept]) machineMap[dept] = new Set();
-                        machineMap[dept].add(mach);
-                    }
-                }
+            const deptTrUp = rawDept.toLocaleUpperCase('tr-TR');
+            const machTrUp = rawMach.toLocaleUpperCase('tr-TR');
+
+            if (
+                !rawDept ||
+                /^\d+$/.test(rawDept) ||
+                deptTrUp.includes('MALİYET MERKEZİ') ||
+                deptTrUp.includes('MALIYET MERKEZI')
+            ) {
+                continue;
+            }
+
+            const dept = rawDept.toUpperCase();
+            departments.add(dept);
+
+            if (
+                rawMach &&
+                machTrUp !== 'MAKİNE ADI' &&
+                machTrUp !== 'MAKINE ADI' &&
+                machTrUp !== 'HAZIRLAYAN' &&
+                machTrUp !== 'FUAT ÇETİN'
+            ) {
+                const mach = rawMach.toUpperCase();
+                machines.add(mach);
+                if (!machineMap[dept]) machineMap[dept] = new Set();
+                machineMap[dept].add(mach);
             }
         }
 
         btn.innerHTML = "⏳ Veritabanı Güncelleniyor...";
 
-        const deptArray = Array.from(departments);
-        const machArray = Array.from(machines);
+        const deptArray = Array.from(departments).sort((a, b) => a.localeCompare(b, 'tr'));
+        const machArray = Array.from(machines).sort((a, b) => a.localeCompare(b, 'tr'));
 
         if (data2 && data2.table && data2.table.rows) {
-            for (let r of data2.table.rows) {
-                if (r.c) {
-                    let jt = r.c[6] && r.c[6].v ? String(r.c[6].v).trim().replace(/\n/g, ' ') : '';
-                    if (jt && jt !== 'İŞ İSTEK TÜRÜ') jobTypes.add(jt.toUpperCase());
-                    
-                    let sh = r.c[7] && r.c[7].v ? String(r.c[7].v).trim().replace(/\n/g, ' ') : '';
-                    if (sh && sh !== 'VARDİYA' && sh !== 'VARDIYA') shifts.add(sh.toUpperCase());
-                }
+            for (const r of data2.table.rows) {
+                if (!r || !r.c) continue;
+                const jt = r.c[6] && r.c[6].v ? String(r.c[6].v).trim().replace(/\s+/g, ' ') : '';
+                const jtUp = jt.toLocaleUpperCase('tr-TR');
+                if (jt && jtUp !== 'İŞ İSTEK TÜRÜ' && jtUp !== 'IS ISTEK TURU') jobTypes.add(jt.toUpperCase());
+                
+                const sh = r.c[7] && r.c[7].v ? String(r.c[7].v).trim().replace(/\s+/g, ' ') : '';
+                const shUp = sh.toLocaleUpperCase('tr-TR');
+                if (sh && shUp !== 'VARDİYA' && shUp !== 'VARDIYA') shifts.add(sh.toUpperCase());
             }
         }
         
@@ -188,7 +227,7 @@ window.fetchGoogleSheet = async () => {
 
         const finalMap = {};
         Object.keys(machineMap).forEach(k => {
-            finalMap[k] = Array.from(machineMap[k]);
+            finalMap[k] = Array.from(machineMap[k]).sort((a, b) => a.localeCompare(b, 'tr'));
         });
 
         // Firebase'e Kaydet (Üzerine yazar)
